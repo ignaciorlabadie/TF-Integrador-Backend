@@ -8,6 +8,8 @@ import Agenda from './Agenda.js'
 import Estudio from './Estudio.js'
 import AutorizacionEstudio from './AutorizacionEstudio.js'
 import TarifaEspacios from './TarifaEspacio.js'
+import TarifaProfesional from './TarifaProfesional.js'
+import PagoProfesional from './PagoProfesional.js'
 
 // Restricciones de integridad referencial compartidas por todas las relaciones.
 // Deben coincidir con los `references` de cada modelo y con las migraciones.
@@ -71,6 +73,39 @@ Espacio.hasMany(TarifaEspacios, {
 TarifaEspacios.belongsTo(Espacio, {
     foreignKey: 'espacioId',
     as: 'espacio',
+    ...FK_RESTRICT,
+})
+
+Profesional.hasMany(TarifaProfesional, {
+    foreignKey: 'profesionalId',
+    as: 'tarifasProfesional',
+    ...FK_RESTRICT,
+})
+TarifaProfesional.belongsTo(Profesional, {
+    foreignKey: 'profesionalId',
+    as: 'profesional',
+    ...FK_RESTRICT,
+})
+
+Profesional.hasMany(PagoProfesional, {
+    foreignKey: 'profesionalId',
+    as: 'pagosProfesional',
+    ...FK_RESTRICT,
+})
+PagoProfesional.belongsTo(Profesional, {
+    foreignKey: 'profesionalId',
+    as: 'profesional',
+    ...FK_RESTRICT,
+})
+
+Usuario.hasMany(PagoProfesional, {
+    foreignKey: 'confirmadoPorUsuarioId',
+    as: 'pagosConfirmados',
+    ...FK_RESTRICT,
+})
+PagoProfesional.belongsTo(Usuario, {
+    foreignKey: 'confirmadoPorUsuarioId',
+    as: 'confirmadoPor',
     ...FK_RESTRICT,
 })
 
@@ -177,4 +212,6 @@ export {
     Espacio,
     AsignacionEspacio,
     TarifaEspacios,
+    TarifaProfesional,
+    PagoProfesional,
 }
