@@ -92,6 +92,10 @@ PagoProfesional.init(
         timestamps: true,
         validate: {
             validarPeriodo(this: PagoProfesional) {
+                if (this.periodo === undefined || this.periodo === null) {
+                    return
+                }
+
                 if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(this.periodo)) {
                     throw new Error('El periodo debe tener formato YYYY-MM')
                 }
