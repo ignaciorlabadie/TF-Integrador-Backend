@@ -13,6 +13,8 @@ const TABLAS = [
     'profesionales',
     'espacios',
     'tarifas_espacios',
+    'tarifas_profesional',
+    'pagos_profesional',
     'agendas',
     'asignaciones_espacios',
     'estudios',
