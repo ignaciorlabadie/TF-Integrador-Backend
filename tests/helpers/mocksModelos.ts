@@ -27,6 +27,8 @@ export const autorizacionEstudioModel = crearModeloMock()
 export const espacioModel = crearModeloMock()
 export const asignacionEspacioModel = crearModeloMock()
 export const tarifaEspaciosModel = crearModeloMock()
+export const tarifaProfesionalModel = crearModeloMock()
+export const pagoProfesionalModel = crearModeloMock()
 
 export function modelosMock() {
     return {
@@ -40,6 +42,8 @@ export function modelosMock() {
         Espacio: espacioModel,
         AsignacionEspacio: asignacionEspacioModel,
         TarifaEspacios: tarifaEspaciosModel,
+        TarifaProfesional: tarifaProfesionalModel,
+        PagoProfesional: pagoProfesionalModel,
     }
 }
 
