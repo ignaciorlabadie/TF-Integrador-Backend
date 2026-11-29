@@ -12,7 +12,6 @@ const TABLAS = [
     'pacientes',
     'profesionales',
     'espacios',
-    'tarifas_espacios',
     'tarifas_profesional',
     'pagos_profesional',
     'agendas',

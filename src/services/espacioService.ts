@@ -1,10 +1,5 @@
 import { Op } from 'sequelize'
-import {
-    Espacio,
-    AsignacionEspacio,
-    Profesional,
-    TarifaEspacios,
-} from '../models/index.js'
+import { Espacio, AsignacionEspacio, Profesional } from '../models/index.js'
 import { AppError } from '../errors/AppError.js'
 import { MENSAJES } from '../errors/mensajes.js'
 import { esFechaValida, esTextoValido } from '../utils/validacion.js'
@@ -215,12 +210,11 @@ export class EspacioService {
             throw new AppError(404, MENSAJES.ESPACIO_NO_ENCONTRADO)
         }
 
-        const [asignaciones, tarifas] = await Promise.all([
-            AsignacionEspacio.count({ where: { espacioId: idValidado } }),
-            TarifaEspacios.count({ where: { espacioId: idValidado } }),
-        ])
+        const asignaciones = await AsignacionEspacio.count({
+            where: { espacioId: idValidado },
+        })
 
-        if (asignaciones > 0 || tarifas > 0) {
+        if (asignaciones > 0) {
             throw new AppError(409, MENSAJES.ESPACIO_CON_DEPENDENCIAS)
         }
 

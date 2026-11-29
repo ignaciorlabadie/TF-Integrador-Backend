@@ -15,7 +15,6 @@ Documentación de todos los módulos del Sistema de Turnos.
 | [agendas.md](./agendas.md)                               | Disponibilidad semanal de los profesionales                   |
 | [espacios.md](./espacios.md)                             | Espacios físicos y su ocupación                               |
 | [asignaciones-espacio.md](./asignaciones-espacio.md)     | Asignaciones fijas y específicas de espacios                  |
-| [tarifas-espacio.md](./tarifas-espacio.md)               | Tarifas por hora y vigencia                                   |
 | [estudios.md](./estudios.md)                             | Estudios médicos, archivos y URL firmada                      |
 | [autorizaciones-estudio.md](./autorizaciones-estudio.md) | Autorizaciones de acceso a estudios por profesional           |
 | [modelo-datos.md](./modelo-datos.md)                     | Tablas del sistema, relaciones y diagrama ER                  |

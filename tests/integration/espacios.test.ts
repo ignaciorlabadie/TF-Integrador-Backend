@@ -31,7 +31,6 @@ import bcrypt from 'bcryptjs'
 import {
     asignacionEspacioModel,
     espacioModel,
-    tarifaEspaciosModel,
 } from '../helpers/mocksModelos.js'
 import app from '../../src/app.js'
 
@@ -421,7 +420,6 @@ describe('DELETE /api/espacios/:id', () => {
             destroy,
         } as never)
         vi.mocked(asignacionEspacioModel.count).mockResolvedValue(1 as never)
-        vi.mocked(tarifaEspaciosModel.count).mockResolvedValue(0 as never)
 
         const respuesta = await request(app)
             .delete('/api/espacios/10')
@@ -438,7 +436,6 @@ describe('DELETE /api/espacios/:id', () => {
             destroy,
         } as never)
         vi.mocked(asignacionEspacioModel.count).mockResolvedValue(0 as never)
-        vi.mocked(tarifaEspaciosModel.count).mockResolvedValue(0 as never)
 
         const respuesta = await request(app)
             .delete('/api/espacios/10')

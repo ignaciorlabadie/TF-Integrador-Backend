@@ -7,7 +7,6 @@ import Turno from './Turno.js'
 import Agenda from './Agenda.js'
 import Estudio from './Estudio.js'
 import AutorizacionEstudio from './AutorizacionEstudio.js'
-import TarifaEspacios from './TarifaEspacio.js'
 import TarifaProfesional from './TarifaProfesional.js'
 import PagoProfesional from './PagoProfesional.js'
 
@@ -60,19 +59,6 @@ Profesional.hasMany(AsignacionEspacio, {
 AsignacionEspacio.belongsTo(Profesional, {
     foreignKey: 'profesionalId',
     as: 'profesional',
-    ...FK_RESTRICT,
-})
-
-// --- Relaciones de tarifas de espacios (1 a N) ---
-// Un espacio tiene muchas tarifas
-Espacio.hasMany(TarifaEspacios, {
-    foreignKey: 'espacioId',
-    as: 'tarifas',
-    ...FK_RESTRICT,
-})
-TarifaEspacios.belongsTo(Espacio, {
-    foreignKey: 'espacioId',
-    as: 'espacio',
     ...FK_RESTRICT,
 })
 
@@ -211,7 +197,6 @@ export {
     AutorizacionEstudio,
     Espacio,
     AsignacionEspacio,
-    TarifaEspacios,
     TarifaProfesional,
     PagoProfesional,
 }

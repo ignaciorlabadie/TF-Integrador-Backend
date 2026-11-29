@@ -1,8 +1,8 @@
 # Modelo de datos
 
 Este documento describe las tablas del sistema: `users`, `pacientes`,
-`profesionales`, `espacios`, `asignaciones_espacios`, `tarifas_espacios`,
-`agendas`, `turnos`, `estudios` y `autorizaciones_estudio`.
+`profesionales`, `espacios`, `asignaciones_espacios`,
+`agendas`, `turnos`, `tarifas_profesional`, `pagos_profesional`, `estudios` y `autorizaciones_estudio`.
 
 ## Diagrama ER
 
@@ -122,7 +122,6 @@ erDiagram
     PROFESIONALES ||--o{ ASIGNACIONES_ESPACIOS : "usa espacios"
     PROFESIONALES ||--o{ AUTORIZACIONES_ESTUDIO : "accede a estudios"
     ESPACIOS ||--o{ ASIGNACIONES_ESPACIOS : "se asigna"
-    ESPACIOS ||--o{ TARIFAS_ESPACIOS : "tiene precios"
     AGENDAS ||--o{ TURNOS : "da lugar a"
     PACIENTES ||--o{ TURNOS : "reserva"
     PACIENTES ||--o{ ESTUDIOS : "posee"
@@ -176,20 +175,6 @@ Implementada en `src/models/AsignacionEspacio.ts`.
 | `horaFin`       | `TIME`      | No   | —               | `HH:mm`                                    |
 | `createdAt`     | `TIMESTAMP` | No   | Automático      | —                                          |
 | `updatedAt`     | `TIMESTAMP` | No   | Automático      | —                                          |
-
-### Tabla `tarifas_espacios`
-
-Implementada en `src/models/TarifaEspacio.ts`.
-
-| Campo           | Tipo            | Nulo | Default         | Restricciones                |
-| --------------- | --------------- | ---- | --------------- | ---------------------------- |
-| `id`            | `INTEGER`       | No   | Autoincremental | PK                           |
-| `espacioId`     | `INTEGER`       | No   | —               | FK a `espacios.id`           |
-| `precioPorHora` | `DECIMAL(10,2)` | No   | —               | Precio ≥ 0                   |
-| `fechaDesde`    | `DATEONLY`      | No   | —               | `YYYY-MM-DD`                 |
-| `fechaHasta`    | `DATEONLY`      | Sí   | `NULL`          | `NULL` indica tarifa vigente |
-| `createdAt`     | `TIMESTAMP`     | No   | Automático      | —                            |
-| `updatedAt`     | `TIMESTAMP`     | No   | Automático      | —                            |
 
 ### Tabla `agendas`
 
@@ -268,7 +253,7 @@ registros con dependencias.
 | `src/database/migrations/20261008231150-create-pacientes.js`                      | Crea `pacientes`                                |
 | `src/database/migrations/20261008231151-create-profesionales.js`                  | Crea `profesionales`                            |
 | `src/database/migrations/20261009000001-create-espacios.js`                       | Crea `espacios`                                 |
-| `src/database/migrations/20261009000002-create-tarifas-espacios.js`               | Crea `tarifas_espacios`                         |
+| `src/database/migrations/20261009000002-create-tarifas-espacios.js`               | Crea `tarifas_espacios` (tabla retirada)        |
 | `src/database/migrations/20261009000003-create-agendas.js`                        | Crea `agendas`                                  |
 | `src/database/migrations/20261009000004-create-asignaciones-espacios.js`          | Crea `asignaciones_espacios`                    |
 | `src/database/migrations/20261009000005-create-estudios.js`                       | Crea `estudios`                                 |
@@ -276,6 +261,9 @@ registros con dependencias.
 | `src/database/migrations/20261009000007-create-autorizaciones-estudio.js`         | Crea `autorizaciones_estudio`                   |
 | `src/database/migrations/20261104000000-add-reset-password-to-users.js`           | Agrega campos de recuperación a `users`         |
 | `src/database/migrations/20261118000000-add-recordatorio-enviado-at-to-turnos.js` | Agrega `recordatorioEnviadoAt` a `turnos`       |
+| `src/database/migrations/20261126000001-create-tarifas-profesional.js`            | Crea `tarifas_profesional`                      |
+| `src/database/migrations/20261126000002-create-pagos-profesional.js`              | Crea `pagos_profesional`                        |
+| `src/database/migrations/20261126000003-drop-tarifas-espacios.js`                 | Dropea `tarifas_espacios`                       |
 | `src/database/seeders/20261010000001-seed-users.js`                               | Usuarios de prueba (incluye el `ADMIN` inicial) |
 | `src/database/seeders/20261010000002-seed-pacientes.js`                           | Pacientes de prueba                             |
 

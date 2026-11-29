@@ -431,58 +431,6 @@ const actualizarAsignacionEspacioSchema = {
     properties: crearAsignacionEspacioSchema.properties,
 }
 
-const tarifaEspacioSchema = {
-    type: 'object',
-    description:
-        'Tarifa por hora de un espacio. fechaHasta en null indica que está vigente.',
-    required: [
-        'id',
-        'espacioId',
-        'precioPorHora',
-        'fechaDesde',
-        'createdAt',
-        'updatedAt',
-    ],
-    properties: {
-        id: idEntero,
-        espacioId: { type: 'integer', example: 3 },
-        precioPorHora: {
-            type: 'string',
-            pattern: '^[0-9]+\\.[0-9]{2}$',
-            description: 'Precio decimal con dos decimales.',
-            example: '150.00',
-        },
-        fechaDesde: fechaISO,
-        fechaHasta: { ...fechaISO, nullable: true },
-        ...timestamps,
-        espacio: { $ref: '#/components/schemas/Espacio' },
-    },
-}
-
-const crearTarifaEspacioSchema = {
-    type: 'object',
-    required: ['espacioId', 'precioPorHora', 'fechaDesde'],
-    properties: {
-        espacioId: { type: 'integer', minimum: 1, example: 3 },
-        precioPorHora: {
-            type: 'number',
-            format: 'double',
-            minimum: 0.01,
-            multipleOf: 0.01,
-            description: 'Número mayor a 0 con hasta 2 decimales.',
-            example: 150,
-        },
-        fechaDesde: fechaISO,
-        fechaHasta: { ...fechaISO, nullable: true },
-    },
-}
-
-const actualizarTarifaEspacioSchema = {
-    type: 'object',
-    description: 'Debe enviarse al menos uno de los campos.',
-    properties: crearTarifaEspacioSchema.properties,
-}
-
 const agendaSchema = {
     type: 'object',
     description: 'Disponibilidad semanal de un profesional.',
@@ -850,10 +798,6 @@ const options = {
                     'Asignaciones fijas o específicas de espacios a profesionales.',
             },
             {
-                name: 'Tarifas de espacio',
-                description: 'Tarifas por hora y vigencia de los espacios.',
-            },
-            {
                 name: 'Estudios',
                 description: 'Estudios médicos y sus archivos.',
             },
@@ -1091,9 +1035,6 @@ const options = {
                 CrearAsignacionEspacioRequest: crearAsignacionEspacioSchema,
                 ActualizarAsignacionEspacioRequest:
                     actualizarAsignacionEspacioSchema,
-                TarifaEspacio: tarifaEspacioSchema,
-                CrearTarifaEspacioRequest: crearTarifaEspacioSchema,
-                ActualizarTarifaEspacioRequest: actualizarTarifaEspacioSchema,
                 Agenda: agendaSchema,
                 CrearAgendaRequest: crearAgendaSchema,
                 ActualizarAgendaRequest: actualizarAgendaSchema,

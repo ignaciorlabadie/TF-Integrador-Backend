@@ -377,7 +377,6 @@ La documentación detallada de la API está en [`docs/`](./docs/README.md):
 - [Agendas](./docs/agendas.md): disponibilidad semanal de profesionales.
 - [Espacios](./docs/espacios.md): espacios físicos y ocupación.
 - [Asignaciones de espacio](./docs/asignaciones-espacio.md): asignaciones fijas y específicas.
-- [Tarifas de espacio](./docs/tarifas-espacio.md): precios por hora y vigencia.
 - [Estudios](./docs/estudios.md): estudios médicos, archivos y URL firmada.
 - [Autorizaciones de estudio](./docs/autorizaciones-estudio.md): acceso de profesionales a estudios.
 - [Modelo de datos](./docs/modelo-datos.md): tablas, relaciones y diagrama ER.
