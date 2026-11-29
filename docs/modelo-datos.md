@@ -120,6 +120,9 @@ erDiagram
     USERS ||--o| PROFESIONALES : "tiene perfil"
     PROFESIONALES ||--o{ AGENDAS : "define disponibilidad"
     PROFESIONALES ||--o{ ASIGNACIONES_ESPACIOS : "usa espacios"
+    PROFESIONALES ||--o{ TARIFAS_PROFESIONAL : "tiene tarifas"
+    PROFESIONALES ||--o{ PAGOS_PROFESIONAL : "tiene pagos"
+    USERS ||--o{ PAGOS_PROFESIONAL : "confirma pagos"
     PROFESIONALES ||--o{ AUTORIZACIONES_ESTUDIO : "accede a estudios"
     ESPACIOS ||--o{ ASIGNACIONES_ESPACIOS : "se asigna"
     AGENDAS ||--o{ TURNOS : "da lugar a"
@@ -127,6 +130,9 @@ erDiagram
     PACIENTES ||--o{ ESTUDIOS : "posee"
     ESTUDIOS ||--o{ AUTORIZACIONES_ESTUDIO : "autoriza"
 ```
+
+`TARIFAS_PROFESIONAL.especialidad` no es una FK: se compara por texto con
+`profesionales.especialidad` al resolver la tarifa aplicable.
 
 ### Tabla `profesionales`
 
@@ -175,6 +181,48 @@ Implementada en `src/models/AsignacionEspacio.ts`.
 | `horaFin`       | `TIME`      | No   | —               | `HH:mm`                                    |
 | `createdAt`     | `TIMESTAMP` | No   | Automático      | —                                          |
 | `updatedAt`     | `TIMESTAMP` | No   | Automático      | —                                          |
+
+### Tabla `tarifas_profesional`
+
+Implementada en `src/models/TarifaProfesional.ts`.
+
+| Campo           | Tipo            | Nulo | Default         | Restricciones                                         |
+| --------------- | --------------- | ---- | --------------- | ----------------------------------------------------- |
+| `id`            | `INTEGER`       | No   | Autoincremental | PK                                                    |
+| `alcance`       | `ENUM`          | No   | —               | `ESPECIALIDAD` o `PROFESIONAL`                        |
+| `especialidad`  | `VARCHAR(100)`  | Sí   | `NULL`          | Obligatoria si `alcance = ESPECIALIDAD`               |
+| `profesionalId` | `INTEGER`       | Sí   | `NULL`          | FK a `profesionales.id`; obligatoria si `PROFESIONAL` |
+| `tipoEspacio`   | `ENUM`          | No   | —               | `GIMNASIO` o `CONSULTORIO`                            |
+| `precioPorHora` | `DECIMAL(10,2)` | No   | —               | Precio > 0 con hasta 2 decimales                      |
+| `fechaDesde`    | `DATEONLY`      | No   | —               | `YYYY-MM-DD`                                          |
+| `fechaHasta`    | `DATEONLY`      | Sí   | `NULL`          | `NULL` indica tarifa vigente                          |
+| `createdAt`     | `TIMESTAMP`     | No   | Automático      | —                                                     |
+| `updatedAt`     | `TIMESTAMP`     | No   | Automático      | —                                                     |
+
+Los índices no son únicos: el solape se valida en el service por
+`(alcance, especialidad o profesionalId, tipoEspacio)` y rango de fechas.
+
+### Tabla `pagos_profesional`
+
+Implementada en `src/models/PagoProfesional.ts`.
+
+| Campo                    | Tipo            | Nulo | Default         | Restricciones                   |
+| ------------------------ | --------------- | ---- | --------------- | ------------------------------- |
+| `id`                     | `INTEGER`       | No   | Autoincremental | PK                              |
+| `profesionalId`          | `INTEGER`       | No   | —               | FK a `profesionales.id`         |
+| `periodo`                | `VARCHAR(7)`    | No   | —               | Formato `YYYY-MM`               |
+| `tipoEspacio`            | `ENUM`          | No   | —               | `GIMNASIO` o `CONSULTORIO`      |
+| `horasCalculadas`        | `DECIMAL(10,2)` | No   | —               | Horas ≥ 0                       |
+| `montoCalculado`         | `DECIMAL(12,2)` | Sí   | `NULL`          | `NULL` cuando faltó tarifa      |
+| `montoConfirmado`        | `DECIMAL(12,2)` | No   | —               | Monto > 0                       |
+| `comentario`             | `TEXT`          | Sí   | `NULL`          | —                               |
+| `estado`                 | `ENUM`          | No   | `PAGADO`        | Único valor permitido: `PAGADO` |
+| `fechaPago`              | `DATEONLY`      | No   | —               | `YYYY-MM-DD`                    |
+| `confirmadoPorUsuarioId` | `INTEGER`       | Sí   | `NULL`          | FK a `users.id`                 |
+| `createdAt`              | `TIMESTAMP`     | No   | Automático      | —                               |
+| `updatedAt`              | `TIMESTAMP`     | No   | Automático      | —                               |
+
+Restricción única: `(profesionalId, periodo, tipoEspacio)`.
 
 ### Tabla `agendas`
 

@@ -62,6 +62,9 @@ AsignacionEspacio.belongsTo(Profesional, {
     ...FK_RESTRICT,
 })
 
+// --- Relaciones de tarifas y pagos por profesional (1 a N) ---
+
+// Un profesional tiene muchas tarifas
 Profesional.hasMany(TarifaProfesional, {
     foreignKey: 'profesionalId',
     as: 'tarifasProfesional',
@@ -73,6 +76,7 @@ TarifaProfesional.belongsTo(Profesional, {
     ...FK_RESTRICT,
 })
 
+// Un profesional tiene muchos pagos
 Profesional.hasMany(PagoProfesional, {
     foreignKey: 'profesionalId',
     as: 'pagosProfesional',
@@ -84,6 +88,7 @@ PagoProfesional.belongsTo(Profesional, {
     ...FK_RESTRICT,
 })
 
+// Un usuario confirma muchos pagos
 Usuario.hasMany(PagoProfesional, {
     foreignKey: 'confirmadoPorUsuarioId',
     as: 'pagosConfirmados',
