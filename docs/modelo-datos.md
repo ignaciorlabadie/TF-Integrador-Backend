@@ -1,8 +1,8 @@
 # Modelo de datos
 
 Este documento describe las tablas del sistema: `users`, `pacientes`,
-`profesionales`, `espacios`, `asignaciones_espacios`, `tarifas_espacios`,
-`agendas`, `turnos`, `estudios` y `autorizaciones_estudio`.
+`profesionales`, `espacios`, `asignaciones_espacios`,
+`agendas`, `turnos`, `tarifas_profesional`, `pagos_profesional`, `estudios` y `autorizaciones_estudio`.
 
 ## Diagrama ER
 
@@ -120,14 +120,19 @@ erDiagram
     USERS ||--o| PROFESIONALES : "tiene perfil"
     PROFESIONALES ||--o{ AGENDAS : "define disponibilidad"
     PROFESIONALES ||--o{ ASIGNACIONES_ESPACIOS : "usa espacios"
+    PROFESIONALES ||--o{ TARIFAS_PROFESIONAL : "tiene tarifas"
+    PROFESIONALES ||--o{ PAGOS_PROFESIONAL : "tiene pagos"
+    USERS ||--o{ PAGOS_PROFESIONAL : "confirma pagos"
     PROFESIONALES ||--o{ AUTORIZACIONES_ESTUDIO : "accede a estudios"
     ESPACIOS ||--o{ ASIGNACIONES_ESPACIOS : "se asigna"
-    ESPACIOS ||--o{ TARIFAS_ESPACIOS : "tiene precios"
     AGENDAS ||--o{ TURNOS : "da lugar a"
     PACIENTES ||--o{ TURNOS : "reserva"
     PACIENTES ||--o{ ESTUDIOS : "posee"
     ESTUDIOS ||--o{ AUTORIZACIONES_ESTUDIO : "autoriza"
 ```
+
+`TARIFAS_PROFESIONAL.especialidad` no es una FK: se compara por texto con
+`profesionales.especialidad` al resolver la tarifa aplicable.
 
 ### Tabla `profesionales`
 
@@ -177,19 +182,47 @@ Implementada en `src/models/AsignacionEspacio.ts`.
 | `createdAt`     | `TIMESTAMP` | No   | Automático      | —                                          |
 | `updatedAt`     | `TIMESTAMP` | No   | Automático      | —                                          |
 
-### Tabla `tarifas_espacios`
+### Tabla `tarifas_profesional`
 
-Implementada en `src/models/TarifaEspacio.ts`.
+Implementada en `src/models/TarifaProfesional.ts`.
 
-| Campo           | Tipo            | Nulo | Default         | Restricciones                |
-| --------------- | --------------- | ---- | --------------- | ---------------------------- |
-| `id`            | `INTEGER`       | No   | Autoincremental | PK                           |
-| `espacioId`     | `INTEGER`       | No   | —               | FK a `espacios.id`           |
-| `precioPorHora` | `DECIMAL(10,2)` | No   | —               | Precio ≥ 0                   |
-| `fechaDesde`    | `DATEONLY`      | No   | —               | `YYYY-MM-DD`                 |
-| `fechaHasta`    | `DATEONLY`      | Sí   | `NULL`          | `NULL` indica tarifa vigente |
-| `createdAt`     | `TIMESTAMP`     | No   | Automático      | —                            |
-| `updatedAt`     | `TIMESTAMP`     | No   | Automático      | —                            |
+| Campo           | Tipo            | Nulo | Default         | Restricciones                                         |
+| --------------- | --------------- | ---- | --------------- | ----------------------------------------------------- |
+| `id`            | `INTEGER`       | No   | Autoincremental | PK                                                    |
+| `alcance`       | `ENUM`          | No   | —               | `ESPECIALIDAD` o `PROFESIONAL`                        |
+| `especialidad`  | `VARCHAR(100)`  | Sí   | `NULL`          | Obligatoria si `alcance = ESPECIALIDAD`               |
+| `profesionalId` | `INTEGER`       | Sí   | `NULL`          | FK a `profesionales.id`; obligatoria si `PROFESIONAL` |
+| `tipoEspacio`   | `ENUM`          | No   | —               | `GIMNASIO` o `CONSULTORIO`                            |
+| `precioPorHora` | `DECIMAL(10,2)` | No   | —               | Precio > 0 con hasta 2 decimales                      |
+| `fechaDesde`    | `DATEONLY`      | No   | —               | `YYYY-MM-DD`                                          |
+| `fechaHasta`    | `DATEONLY`      | Sí   | `NULL`          | `NULL` indica tarifa vigente                          |
+| `createdAt`     | `TIMESTAMP`     | No   | Automático      | —                                                     |
+| `updatedAt`     | `TIMESTAMP`     | No   | Automático      | —                                                     |
+
+Los índices no son únicos: el solape se valida en el service por
+`(alcance, especialidad o profesionalId, tipoEspacio)` y rango de fechas.
+
+### Tabla `pagos_profesional`
+
+Implementada en `src/models/PagoProfesional.ts`.
+
+| Campo                    | Tipo            | Nulo | Default         | Restricciones                   |
+| ------------------------ | --------------- | ---- | --------------- | ------------------------------- |
+| `id`                     | `INTEGER`       | No   | Autoincremental | PK                              |
+| `profesionalId`          | `INTEGER`       | No   | —               | FK a `profesionales.id`         |
+| `periodo`                | `VARCHAR(7)`    | No   | —               | Formato `YYYY-MM`               |
+| `tipoEspacio`            | `ENUM`          | No   | —               | `GIMNASIO` o `CONSULTORIO`      |
+| `horasCalculadas`        | `DECIMAL(10,2)` | No   | —               | Horas ≥ 0                       |
+| `montoCalculado`         | `DECIMAL(12,2)` | Sí   | `NULL`          | `NULL` cuando faltó tarifa      |
+| `montoConfirmado`        | `DECIMAL(12,2)` | No   | —               | Monto > 0                       |
+| `comentario`             | `TEXT`          | Sí   | `NULL`          | —                               |
+| `estado`                 | `ENUM`          | No   | `PAGADO`        | Único valor permitido: `PAGADO` |
+| `fechaPago`              | `DATEONLY`      | No   | —               | `YYYY-MM-DD`                    |
+| `confirmadoPorUsuarioId` | `INTEGER`       | Sí   | `NULL`          | FK a `users.id`                 |
+| `createdAt`              | `TIMESTAMP`     | No   | Automático      | —                               |
+| `updatedAt`              | `TIMESTAMP`     | No   | Automático      | —                               |
+
+Restricción única: `(profesionalId, periodo, tipoEspacio)`.
 
 ### Tabla `agendas`
 
@@ -268,7 +301,7 @@ registros con dependencias.
 | `src/database/migrations/20261008231150-create-pacientes.js`                      | Crea `pacientes`                                |
 | `src/database/migrations/20261008231151-create-profesionales.js`                  | Crea `profesionales`                            |
 | `src/database/migrations/20261009000001-create-espacios.js`                       | Crea `espacios`                                 |
-| `src/database/migrations/20261009000002-create-tarifas-espacios.js`               | Crea `tarifas_espacios`                         |
+| `src/database/migrations/20261009000002-create-tarifas-espacios.js`               | Crea `tarifas_espacios` (tabla retirada)        |
 | `src/database/migrations/20261009000003-create-agendas.js`                        | Crea `agendas`                                  |
 | `src/database/migrations/20261009000004-create-asignaciones-espacios.js`          | Crea `asignaciones_espacios`                    |
 | `src/database/migrations/20261009000005-create-estudios.js`                       | Crea `estudios`                                 |
@@ -276,6 +309,9 @@ registros con dependencias.
 | `src/database/migrations/20261009000007-create-autorizaciones-estudio.js`         | Crea `autorizaciones_estudio`                   |
 | `src/database/migrations/20261104000000-add-reset-password-to-users.js`           | Agrega campos de recuperación a `users`         |
 | `src/database/migrations/20261118000000-add-recordatorio-enviado-at-to-turnos.js` | Agrega `recordatorioEnviadoAt` a `turnos`       |
+| `src/database/migrations/20261126000001-create-tarifas-profesional.js`            | Crea `tarifas_profesional`                      |
+| `src/database/migrations/20261126000002-create-pagos-profesional.js`              | Crea `pagos_profesional`                        |
+| `src/database/migrations/20261126000003-drop-tarifas-espacios.js`                 | Dropea `tarifas_espacios`                       |
 | `src/database/seeders/20261010000001-seed-users.js`                               | Usuarios de prueba (incluye el `ADMIN` inicial) |
 | `src/database/seeders/20261010000002-seed-pacientes.js`                           | Pacientes de prueba                             |
 

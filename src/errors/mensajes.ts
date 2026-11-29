@@ -84,14 +84,35 @@ export const MENSAJES = {
     RANGO_FECHAS_INVALIDO:
         'La fecha de inicio no puede ser posterior a la fecha de fin',
     ESPACIO_CON_DEPENDENCIAS:
-        'No se puede eliminar el espacio porque tiene asignaciones o tarifas asociadas. Podés desactivarlo en su lugar',
+        'No se puede eliminar el espacio porque tiene asignaciones asociadas. Podés desactivarlo en su lugar',
 
-    // Tarifas de espacio
+    // Tarifas
     FILTRO_VIGENTE_INVALIDO: 'El filtro vigente debe ser true o false',
     TARIFA_DATOS_INVALIDOS: 'Datos de la tarifa inválidos',
     TARIFA_PRECIO_INVALIDO:
         'El precio por hora debe ser un número mayor a 0 con hasta 2 decimales',
-    TARIFA_SOLAPADA:
-        'La tarifa se superpone con otra existente para el mismo espacio y rango de fechas',
-    TARIFA_NO_ENCONTRADA: 'Tarifa no encontrada',
+
+    // Tarifas por profesional
+    TARIFA_ALCANCE_INVALIDO:
+        'El alcance de la tarifa debe ser ESPECIALIDAD o PROFESIONAL',
+    TARIFA_ESPECIALIDAD_REQUERIDA:
+        'Una tarifa por ESPECIALIDAD debe tener especialidad y no profesional',
+    TARIFA_PROFESIONAL_REQUERIDO:
+        'Una tarifa por PROFESIONAL debe tener profesional y no especialidad',
+    TARIFA_SOLAPADA_PROFESIONAL:
+        'La tarifa se superpone con otra vigente para la misma clave y rango de fechas',
+    TARIFA_PROFESIONAL_NO_ENCONTRADA: 'Tarifa de profesional no encontrada',
+    ESPECIALIDAD_NO_ENCONTRADA: 'Especialidad no encontrada',
+
+    // Pagos por profesional
+    PERIODO_INVALIDO: 'El periodo debe tener formato YYYY-MM',
+    PAGO_DATOS_INVALIDOS: 'Datos del pago inválidos',
+    PAGO_NO_ENCONTRADO: 'Pago no encontrado',
+    PAGO_YA_REGISTRADO:
+        'Ya existe un pago registrado para el profesional, periodo y tipo de espacio',
+    PAGO_MONTO_INVALIDO: 'El monto confirmado debe ser mayor a 0',
+    PAGO_HORAS_INVALIDAS:
+        'Las horas calculadas deben ser mayores o iguales a 0',
+    SIN_TARIFA_CONFIGURADA:
+        'No hay tarifa configurada para el profesional y el tipo de espacio',
 } as const

@@ -120,4 +120,4 @@ espacio. Solo `ADMIN`; `404` si no existe.
 ## DELETE /api/espacios/:id
 
 Elimina el espacio y responde **`204` sin cuerpo**. Responde `409` si tiene
-asignaciones o tarifas asociadas: en ese caso conviene desactivarlo.
+asignaciones: en ese caso conviene desactivarlo.

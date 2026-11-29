@@ -302,7 +302,7 @@ router.patch(
  *       - Espacios
  *     summary: Elimina un espacio
  *     description: >
- *       Solo ADMIN. Falla con 409 si el espacio tiene asignaciones o tarifas
+ *       Solo ADMIN. Falla con 409 si el espacio tiene asignaciones
  *       asociadas; en ese caso puede desactivarse en su lugar.
  *     security:
  *       - bearerAuth: []

@@ -9,7 +9,6 @@ vi.mock('../../src/models/index.js', async () => {
 import {
     asignacionEspacioModel,
     espacioModel,
-    tarifaEspaciosModel,
 } from '../helpers/mocksModelos.js'
 import { espacioService } from '../../src/services/espacioService.js'
 
@@ -307,22 +306,6 @@ describe('espacioService.eliminar', () => {
             destroy,
         } as never)
         vi.mocked(asignacionEspacioModel.count).mockResolvedValue(1 as never)
-        vi.mocked(tarifaEspaciosModel.count).mockResolvedValue(0 as never)
-
-        await expect(espacioService.eliminar(10)).rejects.toMatchObject({
-            statusCode: 409,
-        })
-        expect(destroy).not.toHaveBeenCalled()
-    })
-
-    it('debe responder 409 si tiene tarifas asociadas', async () => {
-        const destroy = vi.fn()
-        vi.mocked(espacioModel.findByPk).mockResolvedValue({
-            ...espacio,
-            destroy,
-        } as never)
-        vi.mocked(asignacionEspacioModel.count).mockResolvedValue(0 as never)
-        vi.mocked(tarifaEspaciosModel.count).mockResolvedValue(2 as never)
 
         await expect(espacioService.eliminar(10)).rejects.toMatchObject({
             statusCode: 409,
@@ -337,7 +320,6 @@ describe('espacioService.eliminar', () => {
             destroy,
         } as never)
         vi.mocked(asignacionEspacioModel.count).mockResolvedValue(0 as never)
-        vi.mocked(tarifaEspaciosModel.count).mockResolvedValue(0 as never)
 
         await espacioService.eliminar(10)
 

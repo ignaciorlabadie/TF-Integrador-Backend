@@ -7,7 +7,8 @@ import Turno from './Turno.js'
 import Agenda from './Agenda.js'
 import Estudio from './Estudio.js'
 import AutorizacionEstudio from './AutorizacionEstudio.js'
-import TarifaEspacios from './TarifaEspacio.js'
+import TarifaProfesional from './TarifaProfesional.js'
+import PagoProfesional from './PagoProfesional.js'
 
 // Restricciones de integridad referencial compartidas por todas las relaciones.
 // Deben coincidir con los `references` de cada modelo y con las migraciones.
@@ -61,16 +62,41 @@ AsignacionEspacio.belongsTo(Profesional, {
     ...FK_RESTRICT,
 })
 
-// --- Relaciones de tarifas de espacios (1 a N) ---
-// Un espacio tiene muchas tarifas
-Espacio.hasMany(TarifaEspacios, {
-    foreignKey: 'espacioId',
-    as: 'tarifas',
+// --- Relaciones de tarifas y pagos por profesional (1 a N) ---
+
+// Un profesional tiene muchas tarifas
+Profesional.hasMany(TarifaProfesional, {
+    foreignKey: 'profesionalId',
+    as: 'tarifasProfesional',
     ...FK_RESTRICT,
 })
-TarifaEspacios.belongsTo(Espacio, {
-    foreignKey: 'espacioId',
-    as: 'espacio',
+TarifaProfesional.belongsTo(Profesional, {
+    foreignKey: 'profesionalId',
+    as: 'profesional',
+    ...FK_RESTRICT,
+})
+
+// Un profesional tiene muchos pagos
+Profesional.hasMany(PagoProfesional, {
+    foreignKey: 'profesionalId',
+    as: 'pagosProfesional',
+    ...FK_RESTRICT,
+})
+PagoProfesional.belongsTo(Profesional, {
+    foreignKey: 'profesionalId',
+    as: 'profesional',
+    ...FK_RESTRICT,
+})
+
+// Un usuario confirma muchos pagos
+Usuario.hasMany(PagoProfesional, {
+    foreignKey: 'confirmadoPorUsuarioId',
+    as: 'pagosConfirmados',
+    ...FK_RESTRICT,
+})
+PagoProfesional.belongsTo(Usuario, {
+    foreignKey: 'confirmadoPorUsuarioId',
+    as: 'confirmadoPor',
     ...FK_RESTRICT,
 })
 
@@ -176,5 +202,6 @@ export {
     AutorizacionEstudio,
     Espacio,
     AsignacionEspacio,
-    TarifaEspacios,
+    TarifaProfesional,
+    PagoProfesional,
 }

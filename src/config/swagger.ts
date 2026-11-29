@@ -201,6 +201,12 @@ const fechaISO = {
     example: '2026-11-20',
 }
 
+const decimalConDos = {
+    type: 'string',
+    pattern: '^[0-9]+\\.[0-9]{2}$',
+    example: '1500.00',
+}
+
 const profesionalSchema = {
     type: 'object',
     description: 'Perfil profesional con su cuenta de usuario asociada.',
@@ -431,13 +437,14 @@ const actualizarAsignacionEspacioSchema = {
     properties: crearAsignacionEspacioSchema.properties,
 }
 
-const tarifaEspacioSchema = {
+const tarifaProfesionalSchema = {
     type: 'object',
     description:
-        'Tarifa por hora de un espacio. fechaHasta en null indica que está vigente.',
+        'Tarifa vigente por especialidad o profesional y tipo de espacio.',
     required: [
         'id',
-        'espacioId',
+        'alcance',
+        'tipoEspacio',
         'precioPorHora',
         'fechaDesde',
         'createdAt',
@@ -445,42 +452,281 @@ const tarifaEspacioSchema = {
     ],
     properties: {
         id: idEntero,
-        espacioId: { type: 'integer', example: 3 },
-        precioPorHora: {
+        alcance: {
             type: 'string',
-            pattern: '^[0-9]+\\.[0-9]{2}$',
-            description: 'Precio decimal con dos decimales.',
-            example: '150.00',
+            enum: ['ESPECIALIDAD', 'PROFESIONAL'],
+            example: 'PROFESIONAL',
         },
+        especialidad: {
+            type: 'string',
+            nullable: true,
+            example: 'Clínica médica',
+        },
+        profesionalId: { type: 'integer', nullable: true, example: 2 },
+        tipoEspacio: {
+            type: 'string',
+            enum: ['GIMNASIO', 'CONSULTORIO'],
+            example: 'CONSULTORIO',
+        },
+        precioPorHora: decimalConDos,
         fechaDesde: fechaISO,
         fechaHasta: { ...fechaISO, nullable: true },
         ...timestamps,
-        espacio: { $ref: '#/components/schemas/Espacio' },
+        profesional: {
+            $ref: '#/components/schemas/Profesional',
+            nullable: true,
+        },
     },
 }
 
-const crearTarifaEspacioSchema = {
+const crearTarifaProfesionalSchema = {
     type: 'object',
-    required: ['espacioId', 'precioPorHora', 'fechaDesde'],
+    description:
+        'Para ESPECIALIDAD enviar especialidad y no profesionalId; para PROFESIONAL, al revés.',
+    required: ['alcance', 'tipoEspacio', 'precioPorHora', 'fechaDesde'],
     properties: {
-        espacioId: { type: 'integer', minimum: 1, example: 3 },
+        alcance: {
+            type: 'string',
+            enum: ['ESPECIALIDAD', 'PROFESIONAL'],
+            example: 'ESPECIALIDAD',
+        },
+        especialidad: { type: 'string', example: 'Clínica médica' },
+        profesionalId: { type: 'integer', minimum: 1, example: 2 },
+        tipoEspacio: {
+            type: 'string',
+            enum: ['GIMNASIO', 'CONSULTORIO'],
+            example: 'CONSULTORIO',
+        },
         precioPorHora: {
-            type: 'number',
-            format: 'double',
-            minimum: 0.01,
-            multipleOf: 0.01,
-            description: 'Número mayor a 0 con hasta 2 decimales.',
-            example: 150,
+            oneOf: [
+                {
+                    type: 'number',
+                    format: 'double',
+                    minimum: 0.01,
+                    multipleOf: 0.01,
+                },
+                { type: 'string', pattern: '^\\d+(\\.\\d{1,2})?$' },
+            ],
+            example: 1500,
         },
         fechaDesde: fechaISO,
         fechaHasta: { ...fechaISO, nullable: true },
     },
 }
 
-const actualizarTarifaEspacioSchema = {
+const actualizarTarifaProfesionalSchema = {
     type: 'object',
-    description: 'Debe enviarse al menos uno de los campos.',
-    properties: crearTarifaEspacioSchema.properties,
+    description:
+        'Debe enviarse al menos un campo. Enviar fechaHasta para cerrar la vigencia.',
+    minProperties: 1,
+    properties: crearTarifaProfesionalSchema.properties,
+}
+
+const resumenTarifaCalculoSchema = {
+    type: 'object',
+    required: ['id', 'alcance', 'precioPorHora', 'fechaDesde'],
+    properties: {
+        id: idEntero,
+        alcance: {
+            type: 'string',
+            enum: ['ESPECIALIDAD', 'PROFESIONAL'],
+        },
+        precioPorHora: decimalConDos,
+        fechaDesde: fechaISO,
+        fechaHasta: { ...fechaISO, nullable: true },
+    },
+}
+
+const detalleCalculoSchema = {
+    type: 'object',
+    required: [
+        'asignacionId',
+        'tipo',
+        'fecha',
+        'horaInicio',
+        'horaFin',
+        'horas',
+        'monto',
+        'tarifaId',
+    ],
+    properties: {
+        asignacionId: idEntero,
+        tipo: { type: 'string', enum: ['FIJA', 'ESPECIFICA'] },
+        diaSemana: { ...diaSemana, nullable: true },
+        fecha: fechaISO,
+        horaInicio: hora,
+        horaFin: { ...hora, example: '12:00' },
+        horas: { ...decimalConDos, example: '3.00' },
+        monto: { ...decimalConDos, example: '4500.00', nullable: true },
+        tarifaId: { type: 'integer', nullable: true, example: 4 },
+    },
+}
+
+const itemCalculoSchema = {
+    type: 'object',
+    required: [
+        'tipoEspacio',
+        'horasCalculadas',
+        'montoCalculado',
+        'tarifaAplicada',
+        'tarifasAplicadas',
+        'detalle',
+        'observaciones',
+    ],
+    properties: {
+        tipoEspacio: {
+            type: 'string',
+            enum: ['GIMNASIO', 'CONSULTORIO'],
+        },
+        horasCalculadas: { ...decimalConDos, example: '20.00' },
+        montoCalculado: {
+            ...decimalConDos,
+            example: '30000.00',
+            nullable: true,
+        },
+        tarifaAplicada: {
+            ...resumenTarifaCalculoSchema,
+            nullable: true,
+        },
+        tarifasAplicadas: {
+            type: 'array',
+            items: resumenTarifaCalculoSchema,
+        },
+        detalle: { type: 'array', items: detalleCalculoSchema },
+        observaciones: {
+            type: 'array',
+            items: { type: 'string', example: 'SIN_TARIFA' },
+        },
+    },
+}
+
+const resultadoCalculoSchema = {
+    type: 'object',
+    required: ['profesionalId', 'periodo', 'items'],
+    properties: {
+        profesionalId: { type: 'integer', example: 2 },
+        periodo: {
+            type: 'string',
+            pattern: '^\\d{4}-(0[1-9]|1[0-2])$',
+            example: '2026-03',
+        },
+        items: { type: 'array', items: itemCalculoSchema },
+    },
+}
+
+const pagoProfesionalSchema = {
+    type: 'object',
+    description: 'Liquidación mensual confirmada de un profesional.',
+    required: [
+        'id',
+        'profesionalId',
+        'periodo',
+        'tipoEspacio',
+        'horasCalculadas',
+        'montoConfirmado',
+        'estado',
+        'fechaPago',
+        'createdAt',
+        'updatedAt',
+    ],
+    properties: {
+        id: idEntero,
+        profesionalId: { type: 'integer', example: 2 },
+        periodo: {
+            type: 'string',
+            pattern: '^\\d{4}-(0[1-9]|1[0-2])$',
+            example: '2026-03',
+        },
+        tipoEspacio: {
+            type: 'string',
+            enum: ['GIMNASIO', 'CONSULTORIO'],
+            example: 'CONSULTORIO',
+        },
+        horasCalculadas: { ...decimalConDos, example: '20.00' },
+        montoCalculado: {
+            ...decimalConDos,
+            example: '30000.00',
+            nullable: true,
+        },
+        montoConfirmado: { ...decimalConDos, example: '30000.00' },
+        comentario: {
+            type: 'string',
+            nullable: true,
+            example: 'Pago de marzo',
+        },
+        estado: { type: 'string', enum: ['PAGADO'], example: 'PAGADO' },
+        fechaPago: fechaISO,
+        confirmadoPorUsuarioId: {
+            type: 'integer',
+            nullable: true,
+            example: 1,
+        },
+        ...timestamps,
+        profesional: { $ref: '#/components/schemas/Profesional' },
+        confirmadoPor: {
+            $ref: '#/components/schemas/Usuario',
+            nullable: true,
+        },
+    },
+}
+
+const crearPagoProfesionalSchema = {
+    type: 'object',
+    required: [
+        'profesionalId',
+        'periodo',
+        'tipoEspacio',
+        'horasCalculadas',
+        'montoConfirmado',
+        'fechaPago',
+    ],
+    properties: {
+        profesionalId: { type: 'integer', minimum: 1, example: 2 },
+        periodo: {
+            type: 'string',
+            pattern: '^\\d{4}-(0[1-9]|1[0-2])$',
+            example: '2026-03',
+        },
+        tipoEspacio: {
+            type: 'string',
+            enum: ['GIMNASIO', 'CONSULTORIO'],
+            example: 'CONSULTORIO',
+        },
+        horasCalculadas: {
+            oneOf: [{ type: 'number' }, { type: 'string' }],
+            example: 20,
+        },
+        montoCalculado: {
+            oneOf: [{ type: 'number' }, { type: 'string' }],
+            nullable: true,
+            example: 30000,
+        },
+        montoConfirmado: {
+            oneOf: [{ type: 'number' }, { type: 'string' }],
+            example: 30000,
+        },
+        comentario: {
+            type: 'string',
+            nullable: true,
+            example: 'Pago de marzo',
+        },
+        fechaPago: fechaISO,
+    },
+}
+
+const actualizarPagoProfesionalSchema = {
+    type: 'object',
+    description:
+        'Debe enviarse al menos un campo. No cambia horasCalculadas ni montoCalculado.',
+    minProperties: 1,
+    properties: {
+        montoConfirmado: {
+            oneOf: [{ type: 'number' }, { type: 'string' }],
+            example: 31000,
+        },
+        comentario: { type: 'string', nullable: true },
+        fechaPago: fechaISO,
+    },
 }
 
 const agendaSchema = {
@@ -850,8 +1096,14 @@ const options = {
                     'Asignaciones fijas o específicas de espacios a profesionales.',
             },
             {
-                name: 'Tarifas de espacio',
-                description: 'Tarifas por hora y vigencia de los espacios.',
+                name: 'Tarifas por profesional',
+                description:
+                    'Tarifas vigentes por profesional o especialidad y tipo de espacio.',
+            },
+            {
+                name: 'Pagos por profesional',
+                description:
+                    'Cálculo, confirmación e historial de liquidaciones mensuales.',
             },
             {
                 name: 'Estudios',
@@ -1091,9 +1343,15 @@ const options = {
                 CrearAsignacionEspacioRequest: crearAsignacionEspacioSchema,
                 ActualizarAsignacionEspacioRequest:
                     actualizarAsignacionEspacioSchema,
-                TarifaEspacio: tarifaEspacioSchema,
-                CrearTarifaEspacioRequest: crearTarifaEspacioSchema,
-                ActualizarTarifaEspacioRequest: actualizarTarifaEspacioSchema,
+                TarifaProfesional: tarifaProfesionalSchema,
+                CrearTarifaProfesionalRequest: crearTarifaProfesionalSchema,
+                ActualizarTarifaProfesionalRequest:
+                    actualizarTarifaProfesionalSchema,
+                ResultadoCalculoPagoProfesional: resultadoCalculoSchema,
+                PagoProfesional: pagoProfesionalSchema,
+                CrearPagoProfesionalRequest: crearPagoProfesionalSchema,
+                ActualizarPagoProfesionalRequest:
+                    actualizarPagoProfesionalSchema,
                 Agenda: agendaSchema,
                 CrearAgendaRequest: crearAgendaSchema,
                 ActualizarAgendaRequest: actualizarAgendaSchema,
