@@ -1,4 +1,3 @@
-import { UniqueConstraintError } from 'sequelize'
 import type { Transaction } from 'sequelize'
 
 import Usuario from '../models/Usuario.js'
@@ -9,6 +8,7 @@ import { AppError } from '../errors/AppError.js'
 import { MENSAJES } from '../errors/mensajes.js'
 import { hashPassword } from '../utils/passwords.js'
 import { normalizarEmail } from '../utils/validacion.js'
+import { esDuplicadoDe } from '../utils/erroresDb.js'
 import { enviarEmailBienvenida } from './emailService.js'
 
 const atributosUsuario = {
@@ -77,7 +77,7 @@ export class UsuarioService {
                 opcionesTransaccion(opciones.transaction),
             )
         } catch (error) {
-            if (error instanceof UniqueConstraintError) {
+            if (esDuplicadoDe(error, 'email')) {
                 throw new AppError(409, MENSAJES.EMAIL_YA_REGISTRADO)
             }
 
@@ -139,7 +139,7 @@ export class UsuarioService {
         try {
             await usuario.save()
         } catch (error) {
-            if (error instanceof UniqueConstraintError) {
+            if (esDuplicadoDe(error, 'email')) {
                 throw new AppError(409, MENSAJES.EMAIL_YA_REGISTRADO)
             }
 
