@@ -174,13 +174,24 @@ describe('pacienteService.crear', () => {
         vi.mocked(usuarioModel.findOne).mockResolvedValue(null)
         vi.mocked(usuarioModel.create).mockResolvedValue({ id: 10 } as never)
         vi.mocked(pacienteModel.create).mockRejectedValue(
-            new UniqueConstraintError({}),
+            new UniqueConstraintError({ fields: { dni: datos.dni } }),
         )
 
         await expect(pacienteService.crear(datos)).rejects.toMatchObject({
             statusCode: 409,
             message: 'El DNI ya está registrado',
         })
+    })
+
+    it('no informa como DNI duplicado una colisión de id del perfil', async () => {
+        const error = new UniqueConstraintError({ fields: { id: '1' } })
+
+        vi.mocked(pacienteModel.findOne).mockResolvedValue(null)
+        vi.mocked(usuarioModel.findOne).mockResolvedValue(null)
+        vi.mocked(usuarioModel.create).mockResolvedValue({ id: 10 } as never)
+        vi.mocked(pacienteModel.create).mockRejectedValue(error)
+
+        await expect(pacienteService.crear(datos)).rejects.toBe(error)
     })
 
     it('debe propagar un error inesperado al crear el perfil', async () => {

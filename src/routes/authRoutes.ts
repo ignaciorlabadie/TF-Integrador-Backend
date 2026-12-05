@@ -7,6 +7,7 @@ import {
     resetearPassword,
 } from '../controllers/authController.js'
 import { verificarToken } from '../middlewares/authMiddleware.js'
+import { verificarRecaptcha } from '../middlewares/recaptchaMiddleware.js'
 
 const router = Router()
 
@@ -17,7 +18,9 @@ const router = Router()
  *     tags:
  *       - Auth
  *     summary: Inicia sesión y devuelve un JWT
- *     description: Autentica con email y contraseña. El email se normaliza antes de buscarlo.
+ *     description: >
+ *       Autentica con email y contraseña. El email se normaliza antes de buscarlo.
+ *       Requiere un token válido de Google reCAPTCHA v2 en `recaptchaToken`.
  *     requestBody:
  *       required: true
  *       content:
@@ -48,7 +51,7 @@ const router = Router()
  *       '500':
  *         $ref: '#/components/responses/ErrorInterno'
  */
-router.post('/login', login)
+router.post('/login', verificarRecaptcha, login)
 
 /**
  * @openapi

@@ -252,7 +252,9 @@ describe('usuarioService', () => {
         vi.mocked(Usuario.findOne).mockResolvedValue(null)
         vi.mocked(bcrypt.hash).mockResolvedValue('hash' as never)
         vi.mocked(Usuario.create).mockRejectedValue(
-            new UniqueConstraintError({}),
+            new UniqueConstraintError({
+                fields: { email: 'usuario@example.com' },
+            }),
         )
 
         await expect(
@@ -265,6 +267,22 @@ describe('usuarioService', () => {
             statusCode: 409,
             message: 'El email ya está registrado',
         })
+    })
+
+    it('no informa como email duplicado una colisión de id', async () => {
+        const error = new UniqueConstraintError({ fields: { id: '1' } })
+
+        vi.mocked(Usuario.findOne).mockResolvedValue(null)
+        vi.mocked(bcrypt.hash).mockResolvedValue('hash' as never)
+        vi.mocked(Usuario.create).mockRejectedValue(error)
+
+        await expect(
+            usuarioService.crearCuenta({
+                email: 'usuario@example.com',
+                password: 'Password123',
+                rol: 'PROFESIONAL',
+            }),
+        ).rejects.toBe(error)
     })
 
     it('debe actualizar un usuario', async () => {
@@ -479,7 +497,11 @@ describe('usuarioService', () => {
             id: 1,
             email: 'viejo@example.com',
             activo: true,
-            save: vi.fn().mockRejectedValue(new UniqueConstraintError({})),
+            save: vi.fn().mockRejectedValue(
+                new UniqueConstraintError({
+                    fields: { email: 'nuevo@example.com' },
+                }),
+            ),
         }
 
         vi.mocked(Usuario.findByPk).mockResolvedValueOnce(usuario as never)

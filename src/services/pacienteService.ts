@@ -1,5 +1,3 @@
-import { UniqueConstraintError } from 'sequelize'
-
 import { Estudio, Paciente, Turno, Usuario } from '../models/index.js'
 import { ATRIBUTOS_USUARIO_PUBLICOS } from '../models/atributosUsuario.js'
 import sequelize from '../config/database.js'
@@ -10,6 +8,7 @@ import type { ActualizarPaciente } from '../types/ActualizarPaciente.js'
 import { AppError } from '../errors/AppError.js'
 import { MENSAJES } from '../errors/mensajes.js'
 import { normalizarEmail } from '../utils/validacion.js'
+import { esDuplicadoDe } from '../utils/erroresDb.js'
 
 const atributosUsuario = {
     attributes: ATRIBUTOS_USUARIO_PUBLICOS,
@@ -90,7 +89,7 @@ export class PacienteService {
                     { transaction },
                 )
             } catch (error) {
-                if (error instanceof UniqueConstraintError) {
+                if (esDuplicadoDe(error, 'dni')) {
                     throw new AppError(409, MENSAJES.DNI_YA_REGISTRADO)
                 }
 

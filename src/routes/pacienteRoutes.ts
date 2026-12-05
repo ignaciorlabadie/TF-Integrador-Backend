@@ -3,6 +3,7 @@ import { Router } from 'express'
 import { pacienteController } from '../controllers/pacienteController.js'
 import { verificarToken } from '../middlewares/authMiddleware.js'
 import { verificarRol } from '../middlewares/rolMiddleware.js'
+import { verificarRecaptcha } from '../middlewares/recaptchaMiddleware.js'
 
 const router = Router()
 
@@ -15,7 +16,8 @@ const router = Router()
  *     summary: Registra un paciente (cuenta + perfil)
  *     description: >
  *       Alta pública de pacientes. Crea la cuenta con rol PACIENTE y su perfil
- *       en una sola transacción.
+ *       en una sola transacción. Requiere un token válido de Google
+ *       reCAPTCHA v2 en `recaptchaToken`.
  *     requestBody:
  *       required: true
  *       content:
@@ -34,7 +36,7 @@ const router = Router()
  *       '409':
  *         $ref: '#/components/responses/Conflicto'
  */
-router.post('/', pacienteController.crear)
+router.post('/', verificarRecaptcha, pacienteController.crear)
 
 /**
  * @openapi

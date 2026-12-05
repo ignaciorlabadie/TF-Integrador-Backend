@@ -1238,6 +1238,11 @@ const options = {
                             format: 'password',
                             example: 'Password123',
                         },
+                        recaptchaToken: {
+                            type: 'string',
+                            description:
+                                'Token de Google reCAPTCHA v2. Obligatorio salvo con RECAPTCHA_HABILITADO=false.',
+                        },
                     },
                 },
                 LoginResponse: {
@@ -1294,7 +1299,14 @@ const options = {
                         'fechaNacimiento',
                         'direccion',
                     ],
-                    properties: datosPaciente,
+                    properties: {
+                        ...datosPaciente,
+                        recaptchaToken: {
+                            type: 'string',
+                            description:
+                                'Token de Google reCAPTCHA v2. Obligatorio salvo con RECAPTCHA_HABILITADO=false.',
+                        },
+                    },
                 },
                 ActualizarPacienteRequest: actualizarPacienteSchema,
                 Paciente: pacienteSchema,

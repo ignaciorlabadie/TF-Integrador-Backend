@@ -25,6 +25,7 @@ export default defineConfig({
             SUPABASE_SERVICE_ROLE_KEY:
                 process.env.SUPABASE_SERVICE_ROLE_KEY ||
                 'service-role-de-prueba',
+            RECAPTCHA_HABILITADO: 'false',
         },
         fileParallelism: false,
         testTimeout: 30000,
