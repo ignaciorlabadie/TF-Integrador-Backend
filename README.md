@@ -300,6 +300,34 @@ Estas variables se leen de `.env.e2e` (o del entorno) y las usan
 `.env.example` deja los recordatorios deshabilitados en local porque requieren
 Brevo para enviar emails.
 
+#### Google reCAPTCHA v2
+
+`POST /api/auth/login` y `POST /api/pacientes` (registro) exigen un token de
+reCAPTCHA v2 (casilla "No soy un robot") en el campo `recaptchaToken` del body.
+El middleware `verificarRecaptcha` lo valida contra Google antes de llegar al
+controller.
+
+| Variable               | Descripción                                                                                  | Default / comportamiento                                                   |
+| ---------------------- | -------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| `RECAPTCHA_HABILITADO` | Activa la verificación. Solo el string exacto `false` la desactiva (tests y E2E)             | Habilitada si falta o tiene cualquier valor distinto de `false`            |
+| `RECAPTCHA_SECRET_KEY` | Secret key de reCAPTCHA v2 (consola de Google). Debe corresponder a la site key del frontend | Obligatoria si está habilitado; si falta, login y registro responden `500` |
+
+Para obtener las claves:
+
+1. Entrar a <https://www.google.com/recaptcha/admin/create> con una cuenta de
+   Google y elegir **reCAPTCHA v2 → casilla "No soy un robot"** (no v3 ni
+   invisible).
+2. En dominios, registrar `localhost` y el dominio del frontend en producción
+   (`trabajo-final-integrador.netlify.app`), sin protocolo ni puerto.
+3. Cargar la **clave secreta** en `RECAPTCHA_SECRET_KEY` (`.env` local y
+   Render) y la **clave del sitio** en `VITE_RECAPTCHA_SITE_KEY` del frontend.
+   Ambas tienen que ser del mismo par.
+4. Reiniciar el backend después de cambiar el `.env`.
+
+> La site key de prueba que publica Google ya no funciona: el widget muestra
+> "la clave del sitio web no es válida". Hay que usar claves propias, también en
+> desarrollo.
+
 #### pgAdmin (solo Docker local)
 
 | Variable                   | Descripción                    |
