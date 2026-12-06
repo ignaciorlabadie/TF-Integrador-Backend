@@ -10,6 +10,7 @@ import {
     esTextoValido,
 } from '../utils/validacion.js'
 import { validarId } from '../utils/validarId.js'
+import { normalizarBusqueda } from '../utils/busqueda.js'
 import { validarCrearPaciente } from '../validators/validarCrearPaciente.js'
 
 function validarDatosActualizacion(body: Request['body']) {
@@ -44,9 +45,10 @@ function validarDatosActualizacion(body: Request['body']) {
 }
 
 export class PacienteController {
-    async listar(_req: Request, res: Response, next: NextFunction) {
+    async listar(req: Request, res: Response, next: NextFunction) {
         try {
-            const pacientes = await pacienteService.listar()
+            const busqueda = normalizarBusqueda(req.query.busqueda)
+            const pacientes = await pacienteService.listar(busqueda)
 
             return res.status(200).json(pacientes)
         } catch (error) {

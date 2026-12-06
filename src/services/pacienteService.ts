@@ -1,3 +1,6 @@
+import { Op } from 'sequelize'
+import type { WhereOptions } from 'sequelize'
+
 import { Estudio, Paciente, Turno, Usuario } from '../models/index.js'
 import { ATRIBUTOS_USUARIO_PUBLICOS } from '../models/atributosUsuario.js'
 import sequelize from '../config/database.js'
@@ -9,14 +12,37 @@ import { AppError } from '../errors/AppError.js'
 import { MENSAJES } from '../errors/mensajes.js'
 import { normalizarEmail } from '../utils/validacion.js'
 import { esDuplicadoDe } from '../utils/erroresDb.js'
+import { esNumeroEntero, patronContiene } from '../utils/busqueda.js'
 
 const atributosUsuario = {
     attributes: ATRIBUTOS_USUARIO_PUBLICOS,
 }
 
+function filtroBusqueda(busqueda?: string): { where?: WhereOptions } {
+    if (!busqueda) {
+        return {}
+    }
+
+    const patron = { [Op.iLike]: patronContiene(busqueda) }
+    const condiciones: WhereOptions[] = [
+        { nombre: patron },
+        { apellido: patron },
+        { dni: patron },
+        { telefono: patron },
+        { '$usuario.email$': patron },
+    ]
+
+    if (esNumeroEntero(busqueda)) {
+        condiciones.push({ id: Number(busqueda) })
+    }
+
+    return { where: { [Op.or]: condiciones } }
+}
+
 export class PacienteService {
-    async listar() {
+    async listar(busqueda?: string) {
         return Paciente.findAll({
+            ...filtroBusqueda(busqueda),
             include: [
                 {
                     model: Usuario,

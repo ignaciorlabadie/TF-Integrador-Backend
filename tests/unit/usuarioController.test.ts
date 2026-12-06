@@ -27,11 +27,13 @@ function crearMocks(
     body: object = {},
     params: Record<string, string> = {},
     usuario?: UsuarioToken,
+    query: Record<string, unknown> = {},
 ) {
     const req = {
         body,
         params,
         usuario,
+        query,
     } as unknown as Request
 
     const res = {
@@ -58,6 +60,35 @@ describe('usuarioController', () => {
 
         expect(res.status).toHaveBeenCalledWith(200)
         expect(res.json).toHaveBeenCalledWith([])
+        expect(usuarioService.listar).toHaveBeenCalledWith(undefined)
+    })
+
+    it('debe pasar al service la búsqueda recortada', async () => {
+        vi.mocked(usuarioService.listar).mockResolvedValue([])
+
+        const { req, res, next } = crearMocks({}, {}, undefined, {
+            busqueda: ' admin ',
+        })
+
+        await usuarioController.listar(req, res, next)
+
+        expect(usuarioService.listar).toHaveBeenCalledWith('admin')
+    })
+
+    it('debe responder 400 si la búsqueda llega repetida', async () => {
+        const { req, res, next } = crearMocks({}, {}, undefined, {
+            busqueda: ['a', 'b'],
+        })
+
+        await usuarioController.listar(req, res, next)
+
+        expect(next).toHaveBeenCalledWith(
+            expect.objectContaining({
+                statusCode: 400,
+                message: MENSAJES.BUSQUEDA_INVALIDA,
+            }),
+        )
+        expect(usuarioService.listar).not.toHaveBeenCalled()
     })
 
     it('debe propagar el error si falla el listado', async () => {

@@ -47,6 +47,17 @@ router.post('/', verificarRecaptcha, pacienteController.crear)
  *     summary: Lista todos los pacientes
  *     security:
  *       - bearerAuth: []
+ *     parameters:
+ *       - name: busqueda
+ *         in: query
+ *         required: false
+ *         description: >-
+ *           Texto a buscar (sin distinguir mayúsculas) en nombre, apellido, DNI,
+ *           teléfono o email de la cuenta. Si es un número, también busca por id exacto.
+ *         schema:
+ *           type: string
+ *           maxLength: 100
+ *           example: perez
  *     responses:
  *       '200':
  *         description: Listado de pacientes ordenado por id ascendente.
@@ -56,6 +67,8 @@ router.post('/', verificarRecaptcha, pacienteController.crear)
  *               type: array
  *               items:
  *                 $ref: '#/components/schemas/Paciente'
+ *       '400':
+ *         $ref: '#/components/responses/DatosInvalidos'
  *       '401':
  *         $ref: '#/components/responses/NoAutenticado'
  *       '403':

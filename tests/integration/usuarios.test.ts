@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import request from 'supertest'
 import jwt from 'jsonwebtoken'
+import { Op } from 'sequelize'
 
 vi.mock('../../src/models/index.js', async () => {
     const mocks = await import('../helpers/mocksModelos.js')
@@ -220,6 +221,36 @@ describe('GET /usuarios', () => {
 
         expect(respuesta.status).toBe(200)
         expect(respuesta.body).toEqual([])
+    })
+
+    it('debe filtrar en la base cuando llega busqueda', async () => {
+        vi.mocked(usuarioModel.findAll).mockResolvedValue([])
+
+        const respuesta = await request(app)
+            .get('/api/usuarios?busqueda=clinica')
+            .set('Authorization', `Bearer ${tokenPara(99, 'ADMIN')}`)
+
+        expect(respuesta.status).toBe(200)
+        expect(usuarioModel.findAll).toHaveBeenCalledWith(
+            expect.objectContaining({
+                where: {
+                    [Op.or]: expect.arrayContaining([
+                        { email: { [Op.iLike]: '%clinica%' } },
+                    ]),
+                },
+                order: [['id', 'ASC']],
+            }),
+        )
+    })
+
+    it('debe responder 400 si la búsqueda llega repetida', async () => {
+        const respuesta = await request(app)
+            .get('/api/usuarios?busqueda=a&busqueda=b')
+            .set('Authorization', `Bearer ${tokenPara(99, 'ADMIN')}`)
+
+        expect(respuesta.status).toBe(400)
+        expect(respuesta.body).toHaveProperty('mensaje')
+        expect(usuarioModel.findAll).not.toHaveBeenCalled()
     })
 })
 
