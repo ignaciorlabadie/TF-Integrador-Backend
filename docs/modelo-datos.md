@@ -18,6 +18,9 @@ erDiagram
         boolean activo
         varchar(64) resetPasswordTokenHash
         timestamp resetPasswordExpiresAt
+        boolean emailVerificado
+        varchar(64) verificacionEmailTokenHash
+        timestamp verificacionEmailExpiresAt
         timestamp createdAt
         timestamp updatedAt
     }
@@ -40,25 +43,33 @@ erDiagram
 
 Cuentas de acceso al sistema. Implementada en `src/models/Usuario.ts`.
 
-| Campo                    | Tipo           | Nulo | Default         | Restricciones                                     |
-| ------------------------ | -------------- | ---- | --------------- | ------------------------------------------------- |
-| `id`                     | `INTEGER`      | No   | Autoincremental | PK                                                |
-| `email`                  | `VARCHAR(254)` | No   | —               | Único; formato de email; entre 3 y 254 caracteres |
-| `password`               | `VARCHAR(255)` | No   | —               | Hash bcrypt                                       |
-| `rol`                    | `ENUM`         | No   | —               | `PACIENTE`, `PROFESIONAL` o `ADMIN`               |
-| `activo`                 | `BOOLEAN`      | No   | `true`          | Indica si la cuenta puede iniciar sesión          |
-| `resetPasswordTokenHash` | `VARCHAR(64)`  | Sí   | `NULL`          | SHA-256 del token de recuperación                 |
-| `resetPasswordExpiresAt` | `TIMESTAMP`    | Sí   | `NULL`          | Fecha de expiración del token                     |
-| `createdAt`              | `TIMESTAMP`    | No   | Automático      | —                                                 |
-| `updatedAt`              | `TIMESTAMP`    | No   | Automático      | —                                                 |
+| Campo                        | Tipo           | Nulo | Default         | Restricciones                                                   |
+| ---------------------------- | -------------- | ---- | --------------- | --------------------------------------------------------------- |
+| `id`                         | `INTEGER`      | No   | Autoincremental | PK                                                              |
+| `email`                      | `VARCHAR(254)` | No   | —               | Único; formato de email; entre 3 y 254 caracteres               |
+| `password`                   | `VARCHAR(255)` | No   | —               | Hash bcrypt                                                     |
+| `rol`                        | `ENUM`         | No   | —               | `PACIENTE`, `PROFESIONAL` o `ADMIN`                             |
+| `activo`                     | `BOOLEAN`      | No   | `true`          | Indica si la cuenta puede iniciar sesión                        |
+| `resetPasswordTokenHash`     | `VARCHAR(64)`  | Sí   | `NULL`          | SHA-256 del token de recuperación                               |
+| `resetPasswordExpiresAt`     | `TIMESTAMP`    | Sí   | `NULL`          | Fecha de expiración del token                                   |
+| `emailVerificado`            | `BOOLEAN`      | No   | `true`          | Las cuentas nuevas se crean en `false` hasta confirmar el email |
+| `verificacionEmailTokenHash` | `VARCHAR(64)`  | Sí   | `NULL`          | SHA-256 del token de verificación de email                      |
+| `verificacionEmailExpiresAt` | `TIMESTAMP`    | Sí   | `NULL`          | Fecha de expiración del token de verificación                   |
+| `createdAt`                  | `TIMESTAMP`    | No   | Automático      | —                                                               |
+| `updatedAt`                  | `TIMESTAMP`    | No   | Automático      | —                                                               |
 
 ### Notas
 
 - El email se guarda normalizado: sin espacios en los extremos y en minúsculas.
 - La contraseña nunca se guarda en texto plano; se hashea con bcrypt usando
   `BCRYPT_SALT_ROUNDS` (por defecto `10`).
-- Los campos `password`, `resetPasswordTokenHash` y `resetPasswordExpiresAt`
-  se excluyen de todas las respuestas de la API.
+- Los campos `password`, `resetPasswordTokenHash`, `resetPasswordExpiresAt`,
+  `verificacionEmailTokenHash` y `verificacionEmailExpiresAt` se excluyen de
+  todas las respuestas de la API.
+- Una cuenta con `emailVerificado: false` no puede iniciar sesión hasta
+  confirmar el email con el enlace de bienvenida (ver `docs/auth.md`). El
+  default de la columna es `true` para que las cuentas previas a la migración
+  y las de los seeders queden verificadas.
 - Una cuenta `PACIENTE` siempre tiene un registro asociado en `pacientes`.
 - Una cuenta puede estar desactivada (`activo: false`) sin eliminarse.
 

@@ -235,23 +235,24 @@ por el proyecto. Según el entorno, se agrupan de la siguiente manera.
 
 #### Producción (Render)
 
-| Variable                    | Descripción                                                                                                                                                   | Default / obligatoriedad                                                        |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| `NODE_ENV`                  | `production` en Render. Solo con `development` se registra el SQL; fuera de `development` se exige Supabase y con `test` no corren recordatorios              | Opcional; si falta, Supabase interpreta `development`                           |
-| `PORT`                      | Puerto HTTP del servidor                                                                                                                                      | `3000` (Render normalmente lo inyecta)                                          |
-| `DATABASE_URL`              | Cadena de conexión a PostgreSQL (Neon). Tiene prioridad sobre `DB_*` y fuerza SSL con `rejectUnauthorized: true`                                              | Obligatoria en Render; sin ella se intenta `localhost` y el servidor no escucha |
-| `JWT_SECRET`                | Clave para firmar y verificar los tokens JWT                                                                                                                  | Obligatoria al iniciar sesión y en rutas protegidas; no se valida al arrancar   |
-| `JWT_EXPIRES_IN`            | Duración del token JWT                                                                                                                                        | `1d`                                                                            |
-| `BCRYPT_SALT_ROUNDS`        | Rondas de hash de bcrypt                                                                                                                                      | `10`; solo se aceptan enteros entre `4` y `15`, si no se usa `10`               |
-| `FRONTEND_URL`              | Base del frontend para los enlaces de recuperación (`/reset-password`) y bienvenida (`/login`). En producción: `https://trabajo-final-integrador.netlify.app` | Necesaria para esos emails; se ignoran las barras finales                       |
-| `RESET_TOKEN_TTL_MINUTES`   | Minutos de validez del token de recuperación                                                                                                                  | `30`; debe ser entero positivo, si no se usa `30`                               |
-| `BREVO_API_KEY`             | API key de Brevo para enviar emails                                                                                                                           | Opcional para arrancar; sin ella los envíos fallan y se registran en consola    |
-| `EMAIL_FROM`                | Remitente verificado en Brevo                                                                                                                                 | Necesario para enviar emails                                                    |
-| `EMAIL_FROM_NAME`           | Nombre visible del remitente                                                                                                                                  | `Sistema de Turnos`                                                             |
-| `SUPABASE_URL`              | URL del proyecto de Supabase (estudios)                                                                                                                       | Obligatoria fuera de `development`; en local, sin ella los uploads dan `503`    |
-| `SUPABASE_SERVICE_ROLE_KEY` | Service role key de Supabase (estudios)                                                                                                                       | Igual que `SUPABASE_URL`                                                        |
-| `SUPABASE_BUCKET`           | Bucket de almacenamiento de estudios                                                                                                                          | `estudios-medicos`                                                              |
-| `SUPABASE_SIGNED_URL_TTL`   | Segundos de validez de las URLs firmadas                                                                                                                      | `3600` (se convierte con `Number()`)                                            |
+| Variable                       | Descripción                                                                                                                                                                        | Default / obligatoriedad                                                        |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `NODE_ENV`                     | `production` en Render. Solo con `development` se registra el SQL; fuera de `development` se exige Supabase y con `test` no corren recordatorios                                   | Opcional; si falta, Supabase interpreta `development`                           |
+| `PORT`                         | Puerto HTTP del servidor                                                                                                                                                           | `3000` (Render normalmente lo inyecta)                                          |
+| `DATABASE_URL`                 | Cadena de conexión a PostgreSQL (Neon). Tiene prioridad sobre `DB_*` y fuerza SSL con `rejectUnauthorized: true`                                                                   | Obligatoria en Render; sin ella se intenta `localhost` y el servidor no escucha |
+| `JWT_SECRET`                   | Clave para firmar y verificar los tokens JWT                                                                                                                                       | Obligatoria al iniciar sesión y en rutas protegidas; no se valida al arrancar   |
+| `JWT_EXPIRES_IN`               | Duración del token JWT                                                                                                                                                             | `1d`                                                                            |
+| `BCRYPT_SALT_ROUNDS`           | Rondas de hash de bcrypt                                                                                                                                                           | `10`; solo se aceptan enteros entre `4` y `15`, si no se usa `10`               |
+| `FRONTEND_URL`                 | Base del frontend para los enlaces de recuperación (`/reset-password`) y verificación de email (`/verificar-email`). En producción: `https://trabajo-final-integrador.netlify.app` | Necesaria para esos emails; se ignoran las barras finales                       |
+| `RESET_TOKEN_TTL_MINUTES`      | Minutos de validez del token de recuperación                                                                                                                                       | `30`; debe ser entero positivo, si no se usa `30`                               |
+| `VERIFICACION_EMAIL_TTL_HORAS` | Horas de validez del enlace de verificación de email                                                                                                                               | `48`; debe ser entero positivo, si no se usa `48`                               |
+| `BREVO_API_KEY`                | API key de Brevo para enviar emails                                                                                                                                                | Opcional para arrancar; sin ella los envíos fallan y se registran en consola    |
+| `EMAIL_FROM`                   | Remitente verificado en Brevo                                                                                                                                                      | Necesario para enviar emails                                                    |
+| `EMAIL_FROM_NAME`              | Nombre visible del remitente                                                                                                                                                       | `Sistema de Turnos`                                                             |
+| `SUPABASE_URL`                 | URL del proyecto de Supabase (estudios)                                                                                                                                            | Obligatoria fuera de `development`; en local, sin ella los uploads dan `503`    |
+| `SUPABASE_SERVICE_ROLE_KEY`    | Service role key de Supabase (estudios)                                                                                                                                            | Igual que `SUPABASE_URL`                                                        |
+| `SUPABASE_BUCKET`              | Bucket de almacenamiento de estudios                                                                                                                                               | `estudios-medicos`                                                              |
+| `SUPABASE_SIGNED_URL_TTL`      | Segundos de validez de las URLs firmadas                                                                                                                                           | `3600` (se convierte con `Number()`)                                            |
 
 > `SUPABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY` son obligatorias cuando
 > `NODE_ENV` no es `development`: la aplicación no inicia si faltan. En
@@ -456,6 +457,20 @@ exista o no el email, y el token expira según `RESET_TOKEN_TTL_MINUTES`.
 
 El detalle del flujo, los payloads y las variables de entorno están en
 [`docs/auth.md`](./docs/auth.md).
+
+## Verificación de email
+
+Toda cuenta nueva se crea con `emailVerificado = false` y recibe un email de
+bienvenida con el enlace `${FRONTEND_URL}/verificar-email?token=...`. Hasta
+confirmarlo, el login responde `403`. El enlace es de un solo uso y vence
+según `VERIFICACION_EMAIL_TTL_HORAS` (48 por defecto). Si vence, restablecer
+la contraseña también verifica el email.
+
+| Endpoint                         | Acceso  | Descripción                    |
+| -------------------------------- | ------- | ------------------------------ |
+| `POST /api/auth/verificar-email` | público | Confirma el email con el token |
+
+Detalle en [`docs/auth.md`](./docs/auth.md#post-apiauthverificar-email).
 
 ## Estado del proyecto
 

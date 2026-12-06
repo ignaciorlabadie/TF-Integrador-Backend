@@ -66,9 +66,12 @@ Para pre-crear una cuenta inactiva:
 }
 ```
 
-Si la cuenta se crea activa, se envía de forma asíncrona un email de bienvenida
-a `email` con un enlace a `${FRONTEND_URL}/login`. Un fallo de envío no afecta la
-respuesta `201`.
+La cuenta se crea con `emailVerificado = false` y se envía de forma asíncrona
+un email de bienvenida a `email` con el enlace de verificación
+`${FRONTEND_URL}/verificar-email?token=...` (también si se crea inactiva).
+Hasta confirmarlo, el login responde `403` (ver
+[`POST /api/auth/verificar-email`](./auth.md#post-apiauthverificar-email)). Un
+fallo de envío no afecta la respuesta `201`.
 
 ### Errores
 
