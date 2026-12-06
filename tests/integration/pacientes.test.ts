@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import request from 'supertest'
+import { Op } from 'sequelize'
 
 vi.mock('../../src/models/index.js', async () => {
     const mocks = await import('../helpers/mocksModelos.js')
@@ -271,6 +272,40 @@ describe('GET /api/pacientes', () => {
 
         expect(respuesta.status).toBe(200)
         expect(respuesta.body).toEqual([pacienteConUsuario])
+    })
+
+    it('debe filtrar en la base cuando llega busqueda', async () => {
+        vi.mocked(pacienteModel.findAll).mockResolvedValue([
+            pacienteConUsuario,
+        ] as never)
+
+        const respuesta = await request(app)
+            .get('/api/pacientes?busqueda=gom')
+            .set('Authorization', `Bearer ${tokenPara(99, 'ADMIN')}`)
+
+        expect(respuesta.status).toBe(200)
+        expect(pacienteModel.findAll).toHaveBeenCalledWith(
+            expect.objectContaining({
+                where: {
+                    [Op.or]: expect.arrayContaining([
+                        { apellido: { [Op.iLike]: '%gom%' } },
+                        { '$usuario.email$': { [Op.iLike]: '%gom%' } },
+                    ]),
+                },
+            }),
+        )
+    })
+
+    it('debe responder 400 si la búsqueda es demasiado larga', async () => {
+        const respuesta = await request(app)
+            .get(`/api/pacientes?busqueda=${'a'.repeat(101)}`)
+            .set('Authorization', `Bearer ${tokenPara(99, 'ADMIN')}`)
+
+        expect(respuesta.status).toBe(400)
+        expect(respuesta.body).toEqual({
+            mensaje: 'La búsqueda debe ser un texto de hasta 100 caracteres',
+        })
+        expect(pacienteModel.findAll).not.toHaveBeenCalled()
     })
 })
 
