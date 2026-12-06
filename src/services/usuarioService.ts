@@ -1,4 +1,5 @@
-import type { Transaction } from 'sequelize'
+import { Op, cast, col, where } from 'sequelize'
+import type { Transaction, WhereOptions } from 'sequelize'
 
 import Usuario from '../models/Usuario.js'
 import { ATRIBUTOS_USUARIO_PUBLICOS } from '../models/atributosUsuario.js'
@@ -9,6 +10,7 @@ import { MENSAJES } from '../errors/mensajes.js'
 import { hashPassword } from '../utils/passwords.js'
 import { normalizarEmail } from '../utils/validacion.js'
 import { esDuplicadoDe } from '../utils/erroresDb.js'
+import { esNumeroEntero, patronContiene } from '../utils/busqueda.js'
 import {
     generarTokenReseteo,
     obtenerTtlVerificacionEmailHoras,
@@ -29,10 +31,39 @@ function opcionesTransaccion(transaction?: Transaction): {
     return { transaction }
 }
 
+function filtroBusqueda(busqueda?: string): { where?: WhereOptions } {
+    if (!busqueda) {
+        return {}
+    }
+
+    const patron = { [Op.iLike]: patronContiene(busqueda) }
+    const condiciones: WhereOptions[] = [
+        { email: patron },
+        // rol es un ENUM: hay que castearlo a texto para usar ILIKE
+        where(cast(col('rol'), 'TEXT'), patron),
+    ]
+
+    const termino = busqueda.toLowerCase()
+
+    if (termino === 'activo') {
+        condiciones.push({ activo: true })
+    } else if (termino === 'inactivo') {
+        condiciones.push({ activo: false })
+    }
+
+    if (esNumeroEntero(busqueda)) {
+        condiciones.push({ id: Number(busqueda) })
+    }
+
+    return { where: { [Op.or]: condiciones } }
+}
+
 export class UsuarioService {
-    async listar() {
+    async listar(busqueda?: string) {
         return Usuario.findAll({
             ...atributosUsuario,
+            ...filtroBusqueda(busqueda),
+            order: [['id', 'ASC']],
         })
     }
 

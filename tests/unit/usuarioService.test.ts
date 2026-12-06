@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { UniqueConstraintError } from 'sequelize'
+import { Op, UniqueConstraintError } from 'sequelize'
 import type { Transaction } from 'sequelize'
 
 vi.mock('../../src/models/Usuario.js', () => ({
@@ -56,7 +56,49 @@ describe('usuarioService', () => {
                     'verificacionEmailExpiresAt',
                 ],
             },
+            order: [['id', 'ASC']],
         })
+    })
+
+    it('debe filtrar por email y rol con ILIKE cuando hay búsqueda', async () => {
+        vi.mocked(Usuario.findAll).mockResolvedValue([])
+
+        await usuarioService.listar('admin')
+
+        const opciones = vi.mocked(Usuario.findAll).mock.calls[0]?.[0]
+        const condiciones = (
+            opciones?.where as Record<symbol, unknown[]> | undefined
+        )?.[Op.or]
+        const patron = { [Op.iLike]: '%admin%' }
+
+        expect(condiciones).toHaveLength(2)
+        expect(condiciones?.[0]).toEqual({ email: patron })
+        // rol se castea a TEXT porque es un ENUM
+        expect(condiciones?.[1]).toMatchObject({
+            attribute: { val: { col: 'rol' }, type: 'TEXT' },
+            logic: patron,
+        })
+        expect(opciones?.attributes).toEqual({
+            exclude: expect.arrayContaining(['password']),
+        })
+    })
+
+    it('debe filtrar por estado y por id según el término', async () => {
+        vi.mocked(Usuario.findAll).mockResolvedValue([])
+
+        await usuarioService.listar('INACTIVO')
+        await usuarioService.listar('12')
+
+        const [primera, segunda] = vi
+            .mocked(Usuario.findAll)
+            .mock.calls.map(
+                ([opciones]) =>
+                    (opciones?.where as Record<symbol, unknown[]>)[Op.or],
+            )
+
+        expect(primera).toContainEqual({ activo: false })
+        expect(segunda).toContainEqual({ id: 12 })
+        expect(segunda).not.toContainEqual({ activo: expect.anything() })
     })
 
     it('debe buscar un usuario por ID', async () => {

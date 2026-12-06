@@ -5,12 +5,14 @@ import { AppError } from '../errors/AppError.js'
 import { MENSAJES } from '../errors/mensajes.js'
 import { esEmailValido, esPasswordValida } from '../utils/validacion.js'
 import { validarId } from '../utils/validarId.js'
+import { normalizarBusqueda } from '../utils/busqueda.js'
 import { validarCrearUsuario } from '../validators/validarCrearUsuario.js'
 
 export class UsuarioController {
-    async listar(_req: Request, res: Response, next: NextFunction) {
+    async listar(req: Request, res: Response, next: NextFunction) {
         try {
-            const usuarios = await usuarioService.listar()
+            const busqueda = normalizarBusqueda(req.query.busqueda)
+            const usuarios = await usuarioService.listar(busqueda)
 
             return res.status(200).json(usuarios)
         } catch (error) {
