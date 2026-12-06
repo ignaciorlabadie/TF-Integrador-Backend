@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { UniqueConstraintError } from 'sequelize'
+import { Op, UniqueConstraintError } from 'sequelize'
 
 vi.mock('../../src/models/index.js', async () => {
     const mocks = await import('../helpers/mocksModelos.js')
@@ -236,6 +236,44 @@ describe('pacienteService.listar', () => {
                 },
             ],
             order: [['id', 'ASC']],
+        })
+        expect(
+            vi.mocked(pacienteModel.findAll).mock.calls[0]?.[0],
+        ).not.toHaveProperty('where')
+    })
+
+    it('debe filtrar con ILIKE por nombre, apellido, dni, teléfono y email', async () => {
+        vi.mocked(pacienteModel.findAll).mockResolvedValue([])
+
+        await pacienteService.listar('Pe%z')
+
+        const patron = { [Op.iLike]: '%Pe\\%z%' }
+
+        expect(pacienteModel.findAll).toHaveBeenCalledWith(
+            expect.objectContaining({
+                where: {
+                    [Op.or]: [
+                        { nombre: patron },
+                        { apellido: patron },
+                        { dni: patron },
+                        { telefono: patron },
+                        { '$usuario.email$': patron },
+                    ],
+                },
+                order: [['id', 'ASC']],
+            }),
+        )
+    })
+
+    it('debe buscar también por id cuando el término es numérico', async () => {
+        vi.mocked(pacienteModel.findAll).mockResolvedValue([])
+
+        await pacienteService.listar('7')
+
+        const opciones = vi.mocked(pacienteModel.findAll).mock.calls[0]?.[0]
+
+        expect(opciones?.where).toEqual({
+            [Op.or]: expect.arrayContaining([{ id: 7 }]),
         })
     })
 })
