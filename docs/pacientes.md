@@ -82,9 +82,12 @@ una transacción.
 }
 ```
 
-Al crear la cuenta se envía de forma asíncrona un email de bienvenida al
-`email` indicado, con un enlace a `${FRONTEND_URL}/login`. Si el envío falla, el
-alta igual responde `201` y el error queda registrado en el servidor.
+La cuenta se crea con `emailVerificado = false` y se envía de forma asíncrona
+un email de bienvenida al `email` indicado, con el enlace de verificación
+`${FRONTEND_URL}/verificar-email?token=...`. Hasta confirmarlo, el login
+responde `403` (ver [`POST /api/auth/verificar-email`](./auth.md#post-apiauthverificar-email)).
+Si el envío falla, el alta igual responde `201` y el error queda registrado en
+el servidor.
 
 ### Errores
 

@@ -86,6 +86,10 @@ describe('pacienteService.crear', () => {
             {
                 email: 'paciente@example.com',
                 password: 'hash',
+                emailVerificado: false,
+                verificacionEmailTokenHash:
+                    expect.stringMatching(/^[a-f0-9]{64}$/),
+                verificacionEmailExpiresAt: expect.any(Date),
                 rol: 'PACIENTE',
             },
             { transaction: { id: 'transaccion-mock' } },
@@ -108,6 +112,7 @@ describe('pacienteService.crear', () => {
 
         expect(enviarEmailBienvenida).toHaveBeenCalledWith(
             'paciente@example.com',
+            expect.stringMatching(/^[a-f0-9]{64}$/),
             'Ana',
         )
     })
@@ -133,6 +138,7 @@ describe('pacienteService.crear', () => {
 
         expect(enviarEmailBienvenida).toHaveBeenCalledWith(
             'paciente@example.com',
+            expect.stringMatching(/^[a-f0-9]{64}$/),
             'Ana',
         )
     })
@@ -223,6 +229,8 @@ describe('pacienteService.listar', () => {
                             'password',
                             'resetPasswordTokenHash',
                             'resetPasswordExpiresAt',
+                            'verificacionEmailTokenHash',
+                            'verificacionEmailExpiresAt',
                         ],
                     },
                 },
@@ -249,6 +257,8 @@ describe('pacienteService.buscarPorId', () => {
                             'password',
                             'resetPasswordTokenHash',
                             'resetPasswordExpiresAt',
+                            'verificacionEmailTokenHash',
+                            'verificacionEmailExpiresAt',
                         ],
                     },
                 },
@@ -275,6 +285,8 @@ describe('pacienteService.buscarPorUsuarioId', () => {
                             'password',
                             'resetPasswordTokenHash',
                             'resetPasswordExpiresAt',
+                            'verificacionEmailTokenHash',
+                            'verificacionEmailExpiresAt',
                         ],
                     },
                 },

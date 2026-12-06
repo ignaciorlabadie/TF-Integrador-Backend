@@ -9,6 +9,10 @@ import { MENSAJES } from '../errors/mensajes.js'
 import { hashPassword } from '../utils/passwords.js'
 import { normalizarEmail } from '../utils/validacion.js'
 import { esDuplicadoDe } from '../utils/erroresDb.js'
+import {
+    generarTokenReseteo,
+    obtenerTtlVerificacionEmailHoras,
+} from '../utils/tokens.js'
 import { enviarEmailBienvenida } from './emailService.js'
 
 const atributosUsuario = {
@@ -64,8 +68,12 @@ export class UsuarioService {
 
         const passwordHasheada = await hashPassword(datos.password)
 
+        // Toda cuenta nueva arranca sin verificar: el link del email de
+        // bienvenida la habilita para iniciar sesión.
+        const { token, hash } = generarTokenReseteo()
+
         try {
-            return await Usuario.create(
+            const usuario = await Usuario.create(
                 {
                     email,
                     password: passwordHasheada,
@@ -73,9 +81,17 @@ export class UsuarioService {
                     ...(datos.activo !== undefined
                         ? { activo: datos.activo }
                         : {}),
+                    emailVerificado: false,
+                    verificacionEmailTokenHash: hash,
+                    verificacionEmailExpiresAt: new Date(
+                        Date.now() +
+                            obtenerTtlVerificacionEmailHoras() * 60 * 60 * 1000,
+                    ),
                 },
                 opcionesTransaccion(opciones.transaction),
             )
+
+            return { usuario, tokenVerificacion: token }
         } catch (error) {
             if (esDuplicadoDe(error, 'email')) {
                 throw new AppError(409, MENSAJES.EMAIL_YA_REGISTRADO)
@@ -86,18 +102,20 @@ export class UsuarioService {
     }
 
     async crear(datos: CrearUsuario) {
-        const usuario = await this.crearCuenta({
+        const { usuario, tokenVerificacion } = await this.crearCuenta({
             email: datos.email,
             password: datos.password,
             rol: datos.rol,
             ...(datos.activo !== undefined ? { activo: datos.activo } : {}),
         })
 
-        if (usuario.activo) {
-            enviarEmailBienvenida(usuario.email).catch((error) => {
+        // Se envía aunque la cuenta se cree inactiva: la verificación del
+        // email es necesaria igual para iniciar sesión cuando se reactive.
+        enviarEmailBienvenida(usuario.email, tokenVerificacion).catch(
+            (error) => {
                 console.error('No se pudo enviar el email de bienvenida', error)
-            })
-        }
+            },
+        )
 
         return {
             id: usuario.id,

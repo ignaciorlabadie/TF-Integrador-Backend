@@ -10,6 +10,7 @@ Endpoints montados bajo `/api/auth`.
 | `GET`  | `/api/auth/me`              | Autenticado | Devuelve el perfil del usuario del token    |
 | `POST` | `/api/auth/forgot-password` | Público     | Solicita el enlace de recuperación          |
 | `POST` | `/api/auth/reset-password`  | Público     | Establece una nueva contraseña con el token |
+| `POST` | `/api/auth/verificar-email` | Público     | Confirma el email de una cuenta nueva       |
 
 ---
 
@@ -49,12 +50,13 @@ Inicia sesión con email y contraseña. El email se normaliza antes de buscarlo.
 
 ### Errores
 
-| Código | Mensaje                               | Causa                                          |
-| ------ | ------------------------------------- | ---------------------------------------------- |
-| `400`  | `Email y contraseña son obligatorios` | Falta `email` o `password`, o están vacíos     |
-| `401`  | `Email o contraseña incorrectos`      | El email no existe o la contraseña no coincide |
-| `403`  | `El usuario está desactivado`         | La cuenta existe pero `activo` es `false`      |
-| `500`  | `JWT_SECRET no está configurado`      | Falta la variable de entorno                   |
+| Código | Mensaje                                                                              | Causa                                                       |
+| ------ | ------------------------------------------------------------------------------------ | ----------------------------------------------------------- |
+| `400`  | `Email y contraseña son obligatorios`                                                | Falta `email` o `password`, o están vacíos                  |
+| `401`  | `Email o contraseña incorrectos`                                                     | El email no existe o la contraseña no coincide              |
+| `403`  | `El usuario está desactivado`                                                        | La cuenta existe pero `activo` es `false`                   |
+| `403`  | `Tenés que confirmar tu email antes de iniciar sesión. Revisá tu casilla de correo.` | La contraseña es correcta pero `emailVerificado` es `false` |
+| `500`  | `JWT_SECRET no está configurado`                                                     | Falta la variable de entorno                                |
 
 ---
 
@@ -72,6 +74,7 @@ Devuelve el perfil público del usuario autenticado (sin datos sensibles).
     "email": "admin@tfi.local.com",
     "rol": "ADMIN",
     "activo": true,
+    "emailVerificado": true,
     "createdAt": "2026-10-10T12:00:00.000Z",
     "updatedAt": "2026-10-10T12:00:00.000Z"
 }
@@ -176,6 +179,10 @@ Establece una nueva contraseña usando el token recibido por email.
 - El token debe existir y no estar expirado.
 - Al finalizar, se guarda la contraseña hasheada con bcrypt y se limpian
   `resetPasswordTokenHash` y `resetPasswordExpiresAt`.
+- Como el enlace llegó al email de la cuenta, también marca
+  `emailVerificado = true` y limpia el token de verificación. Así una cuenta
+  cuyo enlace de verificación venció puede activarse restableciendo la
+  contraseña.
 
 ### Errores
 
@@ -184,6 +191,68 @@ Establece una nueva contraseña usando el token recibido por email.
 | `400`  | `El token es obligatorio`                          | `token` ausente o vacío      |
 | `400`  | `La contraseña debe tener entre 8 y 72 caracteres` | Contraseña inválida          |
 | `400`  | `El enlace es inválido o expiró`                   | Token inexistente o expirado |
+
+---
+
+## POST /api/auth/verificar-email
+
+Confirma el email de una cuenta nueva con el token del enlace de bienvenida.
+
+**Acceso:** público.
+
+### Flujo
+
+1. Toda cuenta nueva (registro público en `POST /api/pacientes` o alta de un
+   ADMIN en `POST /api/usuarios`) se crea con `emailVerificado = false`.
+2. Se genera un token aleatorio de 64 caracteres hexadecimales. Se guarda
+   **solo su hash SHA-256** en `users.verificacionEmailTokenHash` y la
+   expiración en `users.verificacionEmailExpiresAt` según
+   `VERIFICACION_EMAIL_TTL_HORAS` (por defecto `48` horas).
+3. El email de bienvenida incluye el enlace
+   `${FRONTEND_URL}/verificar-email?token=<token>`. La página del frontend
+   llama a este endpoint con el token.
+4. Hasta verificar, `POST /api/auth/login` responde `403`.
+
+Las cuentas que ya existían al aplicar la migración (y las de los seeders)
+quedan con `emailVerificado = true`.
+
+### Body
+
+| Campo   | Tipo   | Obligatorio | Descripción                 |
+| ------- | ------ | ----------- | --------------------------- |
+| `token` | string | Sí          | Token recibido en el enlace |
+
+```json
+{
+    "token": "token-recibido-por-email"
+}
+```
+
+### Respuesta `200`
+
+```json
+{
+    "mensaje": "Email verificado correctamente. Ya podés iniciar sesión."
+}
+```
+
+### Comportamiento
+
+- Se hashea el token recibido y se busca el usuario por
+  `verificacionEmailTokenHash`.
+- El token debe existir y no estar expirado.
+- Se marca `emailVerificado = true` y se limpian
+  `verificacionEmailTokenHash` y `verificacionEmailExpiresAt`: el token es de
+  un solo uso.
+- No hay endpoint de reenvío: si el enlace venció, el usuario puede usar
+  "Olvidé mi contraseña", que también verifica el email.
+
+### Errores
+
+| Código | Mensaje                                          | Causa                                  |
+| ------ | ------------------------------------------------ | -------------------------------------- |
+| `400`  | `El token es obligatorio`                        | `token` ausente, vacío o no es texto   |
+| `400`  | `El enlace de verificación es inválido o expiró` | Token inexistente, ya usado o expirado |
 
 ---
 
@@ -196,6 +265,7 @@ BCRYPT_SALT_ROUNDS=10
 
 FRONTEND_URL=http://localhost:5173
 RESET_TOKEN_TTL_MINUTES=30
+VERIFICACION_EMAIL_TTL_HORAS=48
 
 BREVO_API_KEY=<tu-api-key-de-brevo>
 EMAIL_FROM=remitente-verificado@example.com

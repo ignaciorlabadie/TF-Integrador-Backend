@@ -11,6 +11,12 @@ export const MENSAJES = {
         'Si el email está registrado, vas a recibir un enlace de recuperación',
     TOKEN_RECUPERACION_INVALIDO: 'El enlace es inválido o expiró',
     PASSWORD_ACTUALIZADA: 'Contraseña actualizada correctamente',
+    EMAIL_NO_VERIFICADO:
+        'Tenés que confirmar tu email antes de iniciar sesión. Revisá tu casilla de correo.',
+    TOKEN_VERIFICACION_INVALIDO:
+        'El enlace de verificación es inválido o expiró',
+    EMAIL_VERIFICADO:
+        'Email verificado correctamente. Ya podés iniciar sesión.',
 
     // Profesionales
     PROFESIONAL_NO_ENCONTRADO: 'Profesional no encontrado',

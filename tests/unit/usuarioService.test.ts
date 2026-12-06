@@ -26,6 +26,13 @@ import bcrypt from 'bcryptjs'
 
 import { enviarEmailBienvenida } from '../../src/services/emailService.js'
 import { usuarioService } from '../../src/services/usuarioService.js'
+import { hashearToken } from '../../src/utils/tokens.js'
+
+const CAMPOS_VERIFICACION = {
+    emailVerificado: false,
+    verificacionEmailTokenHash: expect.stringMatching(/^[a-f0-9]{64}$/),
+    verificacionEmailExpiresAt: expect.any(Date),
+}
 
 beforeEach(() => {
     vi.clearAllMocks()
@@ -45,6 +52,8 @@ describe('usuarioService', () => {
                     'password',
                     'resetPasswordTokenHash',
                     'resetPasswordExpiresAt',
+                    'verificacionEmailTokenHash',
+                    'verificacionEmailExpiresAt',
                 ],
             },
         })
@@ -73,6 +82,8 @@ describe('usuarioService', () => {
                     'password',
                     'resetPasswordTokenHash',
                     'resetPasswordExpiresAt',
+                    'verificacionEmailTokenHash',
+                    'verificacionEmailExpiresAt',
                 ],
             },
         })
@@ -107,6 +118,7 @@ describe('usuarioService', () => {
                 email: 'usuario@example.com',
                 password: 'hash',
                 rol: 'PACIENTE',
+                ...CAMPOS_VERIFICACION,
             },
             {},
         )
@@ -115,10 +127,11 @@ describe('usuarioService', () => {
 
         expect(enviarEmailBienvenida).toHaveBeenCalledWith(
             'usuario@example.com',
+            expect.stringMatching(/^[a-f0-9]{64}$/),
         )
     })
 
-    it('no debe enviar bienvenida si la cuenta se crea inactiva', async () => {
+    it('debe enviar la verificación aunque la cuenta se cree inactiva', async () => {
         vi.mocked(Usuario.findOne).mockResolvedValue(null)
         vi.mocked(bcrypt.hash).mockResolvedValue('hash' as never)
         vi.mocked(Usuario.create).mockResolvedValue({
@@ -136,7 +149,10 @@ describe('usuarioService', () => {
             activo: false,
         })
 
-        expect(enviarEmailBienvenida).not.toHaveBeenCalled()
+        expect(enviarEmailBienvenida).toHaveBeenCalledWith(
+            'inactivo@example.com',
+            expect.stringMatching(/^[a-f0-9]{64}$/),
+        )
     })
 
     it('debe rechazar un email ya registrado al crear', async () => {
@@ -202,7 +218,7 @@ describe('usuarioService', () => {
             { transaction },
         )
 
-        expect(cuenta.id).toBe(7)
+        expect(cuenta.usuario.id).toBe(7)
 
         expect(Usuario.findOne).toHaveBeenCalledWith({
             where: { email: 'usuario@example.com' },
@@ -214,8 +230,17 @@ describe('usuarioService', () => {
                 email: 'usuario@example.com',
                 password: 'hash',
                 rol: 'PROFESIONAL',
+                ...CAMPOS_VERIFICACION,
             },
             { transaction },
+        )
+
+        const datosCreados = vi.mocked(Usuario.create).mock.calls[0]![0] as {
+            verificacionEmailTokenHash: string
+        }
+
+        expect(hashearToken(cuenta.tokenVerificacion)).toBe(
+            datosCreados.verificacionEmailTokenHash,
         )
     })
 
@@ -243,6 +268,7 @@ describe('usuarioService', () => {
                 password: 'hash',
                 rol: 'PROFESIONAL',
                 activo: false,
+                ...CAMPOS_VERIFICACION,
             },
             {},
         )
@@ -553,6 +579,7 @@ describe('usuarioService', () => {
                 email: 'usuario@example.com',
                 password: 'hash',
                 rol: 'PROFESIONAL',
+                ...CAMPOS_VERIFICACION,
                 activo: false,
             },
             {},

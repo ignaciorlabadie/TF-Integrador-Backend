@@ -220,4 +220,23 @@ describe('restablecerPassword', () => {
         expect(usuario.resetPasswordExpiresAt).toBeNull()
         expect(usuario.save).toHaveBeenCalled()
     })
+
+    it('debe marcar el email como verificado al restablecer la contraseña', async () => {
+        const usuario = usuarioActivo({
+            emailVerificado: false,
+            verificacionEmailTokenHash: hashearToken('token-verificacion'),
+            verificacionEmailExpiresAt: new Date(Date.now() - 1000),
+            resetPasswordTokenHash: hashearToken('token-valido'),
+            resetPasswordExpiresAt: new Date(Date.now() + 60_000),
+        })
+        vi.mocked(Usuario.findOne).mockResolvedValue(usuario as never)
+        vi.mocked(bcrypt.hash).mockResolvedValue('hash-nuevo' as never)
+
+        await restablecerPassword('token-valido', 'NuevaPassword123')
+
+        expect(usuario.emailVerificado).toBe(true)
+        expect(usuario.verificacionEmailTokenHash).toBeNull()
+        expect(usuario.verificacionEmailExpiresAt).toBeNull()
+        expect(usuario.save).toHaveBeenCalled()
+    })
 })

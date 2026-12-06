@@ -134,6 +134,7 @@ describe('POST /api/pacientes', () => {
 
         expect(enviarEmailBienvenida).toHaveBeenCalledWith(
             'paciente@test.com',
+            expect.stringMatching(/^[a-f0-9]{64}$/),
             'Ana',
         )
 
@@ -142,6 +143,10 @@ describe('POST /api/pacientes', () => {
                 email: 'paciente@test.com',
                 password: 'hash-de-prueba',
                 rol: 'PACIENTE',
+                emailVerificado: false,
+                verificacionEmailTokenHash:
+                    expect.stringMatching(/^[a-f0-9]{64}$/),
+                verificacionEmailExpiresAt: expect.any(Date),
             },
             { transaction: { id: 'transaccion-mock' } },
         )
