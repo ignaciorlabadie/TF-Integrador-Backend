@@ -113,6 +113,16 @@ Lista todos los pacientes junto con su cuenta de usuario.
 
 **Acceso:** `Bearer` + rol `ADMIN`.
 
+### Filtros (query)
+
+| Parámetro  | Tipo   | Descripción                                                                                                                                               |
+| ---------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `busqueda` | string | Hasta 100 caracteres. Busca (sin distinguir mayúsculas) en `nombre`, `apellido`, `dni`, `telefono` y email de la cuenta. Si es numérico, también por `id` |
+
+El frontend la usa con un debounce de 300 ms, para no consultar la base en cada tecla.
+
+Ejemplo: `GET /api/pacientes?busqueda=perez`.
+
 ### Respuesta `200`
 
 ```json
@@ -144,10 +154,11 @@ Los pacientes se devuelven ordenados por `id` ascendente.
 
 ### Errores
 
-| Código | Mensaje                                       | Causa                        |
-| ------ | --------------------------------------------- | ---------------------------- |
-| `401`  | `Token de autorización requerido`             | Falta el token               |
-| `403`  | `No tenés permisos para realizar esta acción` | El token no es de un `ADMIN` |
+| Código | Mensaje                                                 | Causa                                 |
+| ------ | ------------------------------------------------------- | ------------------------------------- |
+| `400`  | `La búsqueda debe ser un texto de hasta 100 caracteres` | `busqueda` repetida o demasiado larga |
+| `401`  | `Token de autorización requerido`                       | Falta el token                        |
+| `403`  | `No tenés permisos para realizar esta acción`           | El token no es de un `ADMIN`          |
 
 ---
 

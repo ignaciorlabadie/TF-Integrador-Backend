@@ -55,15 +55,28 @@ router.post('/', verificarToken, verificarRol('ADMIN'), usuarioController.crear)
  *     description: No incluye datos sensibles.
  *     security:
  *       - bearerAuth: []
+ *     parameters:
+ *       - name: busqueda
+ *         in: query
+ *         required: false
+ *         description: >-
+ *           Texto a buscar (sin distinguir mayúsculas) en email o rol. `activo` e
+ *           `inactivo` filtran por estado. Si es un número, también busca por id exacto.
+ *         schema:
+ *           type: string
+ *           maxLength: 100
+ *           example: admin
  *     responses:
  *       '200':
- *         description: Listado de cuentas.
+ *         description: Listado de cuentas ordenado por id ascendente.
  *         content:
  *           application/json:
  *             schema:
  *               type: array
  *               items:
  *                 $ref: '#/components/schemas/Usuario'
+ *       '400':
+ *         $ref: '#/components/responses/DatosInvalidos'
  *       '401':
  *         $ref: '#/components/responses/NoAutenticado'
  *       '403':

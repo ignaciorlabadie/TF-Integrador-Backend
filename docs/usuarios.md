@@ -90,9 +90,19 @@ fallo de envío no afecta la respuesta `201`.
 
 ## GET /api/usuarios
 
-Lista todas las cuentas. No incluye datos sensibles.
+Lista todas las cuentas, ordenadas por `id` ascendente. No incluye datos sensibles.
 
 **Acceso:** `Bearer` + rol `ADMIN`.
+
+### Filtros (query)
+
+| Parámetro  | Tipo   | Descripción                                                                                                                                            |
+| ---------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `busqueda` | string | Hasta 100 caracteres. Busca (sin distinguir mayúsculas) en `email` y `rol`. `activo` / `inactivo` filtran por estado. Si es numérico, también por `id` |
+
+El frontend la usa con un debounce de 300 ms, para no consultar la base en cada tecla.
+
+Ejemplo: `GET /api/usuarios?busqueda=admin`.
 
 ### Respuesta `200`
 
@@ -111,10 +121,11 @@ Lista todas las cuentas. No incluye datos sensibles.
 
 ### Errores
 
-| Código | Mensaje                                       | Causa                        |
-| ------ | --------------------------------------------- | ---------------------------- |
-| `401`  | `Token de autorización requerido`             | Falta el token               |
-| `403`  | `No tenés permisos para realizar esta acción` | El token no es de un `ADMIN` |
+| Código | Mensaje                                                 | Causa                                 |
+| ------ | ------------------------------------------------------- | ------------------------------------- |
+| `400`  | `La búsqueda debe ser un texto de hasta 100 caracteres` | `busqueda` repetida o demasiado larga |
+| `401`  | `Token de autorización requerido`                       | Falta el token                        |
+| `403`  | `No tenés permisos para realizar esta acción`           | El token no es de un `ADMIN`          |
 
 ---
 
