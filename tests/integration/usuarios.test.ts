@@ -113,6 +113,11 @@ describe('POST /usuarios', () => {
 
         expect(enviarEmailBienvenida).toHaveBeenCalledWith(
             'profesional@test.com',
+            expect.stringMatching(/^[a-f0-9]{64}$/),
+        )
+        expect(usuarioModel.create).toHaveBeenCalledWith(
+            expect.objectContaining({ emailVerificado: false }),
+            {},
         )
     })
 

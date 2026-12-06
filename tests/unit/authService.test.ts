@@ -23,6 +23,7 @@ import bcrypt from 'bcryptjs'
 import jwt from 'jsonwebtoken'
 
 import { iniciarSesion } from '../../src/services/authService.js'
+import { MENSAJES } from '../../src/errors/mensajes.js'
 
 beforeEach(() => {
     vi.clearAllMocks()
@@ -41,6 +42,7 @@ describe('authService', () => {
             password: 'hash',
             rol: 'PACIENTE',
             activo: true,
+            emailVerificado: true,
         }
 
         vi.mocked(Usuario.findOne).mockResolvedValue(usuario as never)
@@ -95,6 +97,7 @@ describe('authService', () => {
             password: 'hash',
             rol: 'PACIENTE',
             activo: true,
+            emailVerificado: true,
         } as never)
 
         vi.mocked(bcrypt.compare).mockResolvedValue(false as never)
@@ -126,6 +129,45 @@ describe('authService', () => {
         expect(jwt.sign).not.toHaveBeenCalled()
     })
 
+    it('debe rechazar un usuario que no verificó su email', async () => {
+        vi.mocked(Usuario.findOne).mockResolvedValue({
+            id: 1,
+            email: 'usuario@example.com',
+            password: 'hash',
+            rol: 'PACIENTE',
+            activo: true,
+            emailVerificado: false,
+        } as never)
+
+        vi.mocked(bcrypt.compare).mockResolvedValue(true as never)
+
+        await expect(
+            iniciarSesion('usuario@example.com', '123456'),
+        ).rejects.toMatchObject({
+            statusCode: 403,
+            message: MENSAJES.EMAIL_NO_VERIFICADO,
+        })
+
+        expect(jwt.sign).not.toHaveBeenCalled()
+    })
+
+    it('no debe revelar que falta verificar si la contraseña es incorrecta', async () => {
+        vi.mocked(Usuario.findOne).mockResolvedValue({
+            id: 1,
+            email: 'usuario@example.com',
+            password: 'hash',
+            rol: 'PACIENTE',
+            activo: true,
+            emailVerificado: false,
+        } as never)
+
+        vi.mocked(bcrypt.compare).mockResolvedValue(false as never)
+
+        await expect(
+            iniciarSesion('usuario@example.com', 'incorrecta'),
+        ).rejects.toMatchObject({ statusCode: 401 })
+    })
+
     it('debe rechazar el inicio de sesión si falta JWT_SECRET', async () => {
         vi.stubEnv('JWT_SECRET', '')
 
@@ -135,6 +177,7 @@ describe('authService', () => {
             password: 'hash',
             rol: 'PACIENTE',
             activo: true,
+            emailVerificado: true,
         } as never)
 
         vi.mocked(bcrypt.compare).mockResolvedValue(true as never)
@@ -158,6 +201,7 @@ describe('authService', () => {
             password: 'hash',
             rol: 'PACIENTE',
             activo: true,
+            emailVerificado: true,
         } as never)
 
         vi.mocked(bcrypt.compare).mockResolvedValue(true as never)
@@ -181,6 +225,7 @@ describe('authService', () => {
             password: 'hash',
             rol: 'PACIENTE',
             activo: true,
+            emailVerificado: true,
         } as never)
 
         vi.mocked(bcrypt.compare).mockResolvedValue(true as never)
