@@ -22,6 +22,12 @@ const usuarioSchema = {
             example: 'ADMIN',
         },
         activo: { type: 'boolean', example: true },
+        emailVerificado: {
+            type: 'boolean',
+            description:
+                'false hasta que el usuario confirma su email con el link de bienvenida.',
+            example: true,
+        },
         createdAt: {
             type: 'string',
             format: 'date-time',
@@ -1284,6 +1290,18 @@ const options = {
                             minLength: 8,
                             maxLength: 72,
                             example: 'NuevaPassword123',
+                        },
+                    },
+                },
+                VerificarEmailRequest: {
+                    type: 'object',
+                    required: ['token'],
+                    properties: {
+                        token: {
+                            type: 'string',
+                            description:
+                                'Token del link de verificación recibido por email.',
+                            example: 'token-recibido-por-email',
                         },
                     },
                 },

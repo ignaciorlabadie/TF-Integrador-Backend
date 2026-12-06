@@ -56,50 +56,57 @@ export class PacienteService {
     async crear(datos: CrearPaciente) {
         const email = normalizarEmail(datos.email)
 
-        const paciente = await sequelize.transaction(async (transaction) => {
-            const pacienteExistente = await Paciente.findOne({
-                where: { dni: datos.dni },
-                transaction,
-            })
+        const { paciente, tokenVerificacion } = await sequelize.transaction(
+            async (transaction) => {
+                const pacienteExistente = await Paciente.findOne({
+                    where: { dni: datos.dni },
+                    transaction,
+                })
 
-            if (pacienteExistente) {
-                throw new AppError(409, MENSAJES.DNI_YA_REGISTRADO)
-            }
-
-            const usuario = await usuarioService.crearCuenta(
-                {
-                    email,
-                    password: datos.password,
-                    rol: 'PACIENTE',
-                },
-                { transaction },
-            )
-
-            try {
-                return await Paciente.create(
-                    {
-                        usuarioId: usuario.id,
-                        nombre: datos.nombre,
-                        apellido: datos.apellido,
-                        dni: datos.dni,
-                        telefono: datos.telefono,
-                        fechaNacimiento: datos.fechaNacimiento,
-                        direccion: datos.direccion,
-                    },
-                    { transaction },
-                )
-            } catch (error) {
-                if (esDuplicadoDe(error, 'dni')) {
+                if (pacienteExistente) {
                     throw new AppError(409, MENSAJES.DNI_YA_REGISTRADO)
                 }
 
-                throw error
-            }
-        })
+                const { usuario, tokenVerificacion } =
+                    await usuarioService.crearCuenta(
+                        {
+                            email,
+                            password: datos.password,
+                            rol: 'PACIENTE',
+                        },
+                        { transaction },
+                    )
 
-        enviarEmailBienvenida(email, datos.nombre).catch((error) => {
-            console.error('No se pudo enviar el email de bienvenida', error)
-        })
+                try {
+                    const paciente = await Paciente.create(
+                        {
+                            usuarioId: usuario.id,
+                            nombre: datos.nombre,
+                            apellido: datos.apellido,
+                            dni: datos.dni,
+                            telefono: datos.telefono,
+                            fechaNacimiento: datos.fechaNacimiento,
+                            direccion: datos.direccion,
+                        },
+                        { transaction },
+                    )
+
+                    return { paciente, tokenVerificacion }
+                } catch (error) {
+                    if (esDuplicadoDe(error, 'dni')) {
+                        throw new AppError(409, MENSAJES.DNI_YA_REGISTRADO)
+                    }
+
+                    throw error
+                }
+            },
+        )
+
+        enviarEmailBienvenida(email, tokenVerificacion, datos.nombre).catch(
+            (error) => {
+                console.error('No se pudo enviar el email de bienvenida', error)
+            },
+        )
 
         return Paciente.findByPk(paciente.id, {
             include: [

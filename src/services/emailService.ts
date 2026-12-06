@@ -1,5 +1,6 @@
 import { AppError } from '../errors/AppError.js'
 import { obtenerUrlFrontend } from '../utils/frontendUrl.js'
+import { obtenerTtlVerificacionEmailHoras } from '../utils/tokens.js'
 
 const BREVO_URL = 'https://api.brevo.com/v3/smtp/email'
 
@@ -84,9 +85,11 @@ export async function enviarEmailRecuperacion(
 
 export async function enviarEmailBienvenida(
     email: string,
+    tokenVerificacion: string,
     nombre?: string,
 ): Promise<void> {
-    const url = `${obtenerUrlFrontend()}/login`
+    const url = `${obtenerUrlFrontend()}/verificar-email?token=${tokenVerificacion}`
+    const horas = obtenerTtlVerificacionEmailHoras()
     const saludo = nombre ? `Hola ${nombre},` : 'Hola,'
 
     const texto = [
@@ -94,21 +97,27 @@ export async function enviarEmailBienvenida(
         '',
         'Te damos la bienvenida al Trabajo Final Integrador.',
         '',
-        'Ya podés ingresar a tu cuenta:',
+        'Para activar tu cuenta, confirmá tu email ingresando al siguiente enlace:',
         url,
+        '',
+        `El enlace vence en ${horas} horas.`,
+        'Si no creaste esta cuenta, podés ignorar este mensaje.',
     ].join('\n')
 
     const html = `
         <p>${saludo}</p>
         <p>Te damos la bienvenida al <strong>Trabajo Final Integrador</strong>.</p>
+        <p>Para activar tu cuenta, confirmá tu email:</p>
         <p>
-            <a href="${url}">Ingresá a tu cuenta</a>
+            <a href="${url}">Confirmar mi email</a>
         </p>
+        <p>El enlace vence en ${horas} horas.</p>
+        <p>Si no creaste esta cuenta, podés ignorar este mensaje.</p>
     `.trim()
 
     await enviarConBrevo({
         to: email,
-        subject: 'Bienvenido al Trabajo Final Integrador',
+        subject: 'Confirmá tu email - Trabajo Final Integrador',
         htmlContent: html,
         textContent: texto,
     })
