@@ -1,4 +1,5 @@
-import { UniqueConstraintError } from 'sequelize'
+import { Op, UniqueConstraintError, col, fn, where } from 'sequelize'
+import type { WhereOptions } from 'sequelize'
 
 import { Profesional, Usuario } from '../models/index.js'
 import { ATRIBUTOS_USUARIO_PUBLICOS } from '../models/atributosUsuario.js'
@@ -11,9 +12,56 @@ import {
     esTelefonoValido,
     esTextoValido,
 } from '../utils/validacion.js'
+import { esNumeroEntero, patronContiene } from '../utils/busqueda.js'
 
 const atributosUsuario = {
     attributes: ATRIBUTOS_USUARIO_PUBLICOS,
+}
+
+export interface OpcionesBusquedaProfesional {
+    // Solo quien puede ver DNI, teléfono y matrícula (ADMIN) busca en ellos:
+    // si no, la búsqueda serviría para deducir datos que no se le muestran.
+    buscarEnDatosSensibles?: boolean
+}
+
+function filtroBusqueda(
+    busqueda?: string,
+    opciones: OpcionesBusquedaProfesional = {},
+): { where?: WhereOptions } {
+    if (!busqueda) {
+        return {}
+    }
+
+    const patron = { [Op.iLike]: patronContiene(busqueda) }
+    const condiciones: WhereOptions[] = [
+        { nombre: patron },
+        { apellido: patron },
+        { especialidad: patron },
+        // Permite buscar por nombre completo ("ana gomez")
+        where(
+            fn(
+                'concat_ws',
+                ' ',
+                col('Profesional.nombre'),
+                col('Profesional.apellido'),
+            ),
+            patron,
+        ),
+    ]
+
+    if (opciones.buscarEnDatosSensibles) {
+        condiciones.push(
+            { dni: patron },
+            { telefono: patron },
+            { matricula: patron },
+        )
+    }
+
+    if (esNumeroEntero(busqueda)) {
+        condiciones.push({ id: Number(busqueda) })
+    }
+
+    return { where: { [Op.or]: condiciones } }
 }
 
 type DatosProfesionales = Partial<CrearProfesional>
@@ -71,8 +119,12 @@ function validarDatosProfesionales(
 }
 
 export class ProfesionalService {
-    async listar(): Promise<Profesional[]> {
+    async listar(
+        busqueda?: string,
+        opciones: OpcionesBusquedaProfesional = {},
+    ): Promise<Profesional[]> {
         return Profesional.findAll({
+            ...filtroBusqueda(busqueda, opciones),
             include: [
                 {
                     model: Usuario,
