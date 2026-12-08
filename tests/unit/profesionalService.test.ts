@@ -1,3 +1,4 @@
+import { Op } from 'sequelize'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('../../src/models/index.js', async () => {
@@ -57,6 +58,61 @@ describe('profesionalService.listar', () => {
             order: [['id', 'ASC']],
         })
         expect(resultado).toEqual([profesionalCreado])
+    })
+
+    it('debe filtrar en la base por nombre, apellido y especialidad', async () => {
+        vi.mocked(profesionalModel.findAll).mockResolvedValue([])
+
+        await profesionalService.listar('gomez')
+
+        const { where } = vi.mocked(profesionalModel.findAll).mock
+            .calls[0][0] as { where: Record<symbol, unknown[]> }
+        const patron = { [Op.iLike]: '%gomez%' }
+
+        expect(where[Op.or]).toEqual(
+            expect.arrayContaining([
+                { nombre: patron },
+                { apellido: patron },
+                { especialidad: patron },
+            ]),
+        )
+        expect(where[Op.or]).not.toContainEqual({ dni: patron })
+        expect(where[Op.or]).not.toContainEqual({ telefono: patron })
+        expect(where[Op.or]).not.toContainEqual({ matricula: patron })
+    })
+
+    it('debe buscar también en DNI, teléfono y matrícula si se habilita', async () => {
+        vi.mocked(profesionalModel.findAll).mockResolvedValue([])
+
+        await profesionalService.listar('123', {
+            buscarEnDatosSensibles: true,
+        })
+
+        const { where } = vi.mocked(profesionalModel.findAll).mock
+            .calls[0][0] as { where: Record<symbol, unknown[]> }
+        const patron = { [Op.iLike]: '%123%' }
+
+        expect(where[Op.or]).toEqual(
+            expect.arrayContaining([
+                { dni: patron },
+                { telefono: patron },
+                { matricula: patron },
+                { id: 123 },
+            ]),
+        )
+    })
+
+    it('debe buscar por id solo si el término es numérico', async () => {
+        vi.mocked(profesionalModel.findAll).mockResolvedValue([])
+
+        await profesionalService.listar('ana')
+
+        const { where } = vi.mocked(profesionalModel.findAll).mock
+            .calls[0][0] as { where: Record<symbol, unknown[]> }
+
+        expect(where[Op.or]).not.toContainEqual(
+            expect.objectContaining({ id: expect.anything() }),
+        )
     })
 })
 

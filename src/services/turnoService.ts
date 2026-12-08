@@ -1,4 +1,5 @@
-import { Op } from 'sequelize'
+import { Op, cast, col, fn, where as condicion } from 'sequelize'
+import type { WhereOptions } from 'sequelize'
 
 import sequelize from '../config/database.js'
 import {
@@ -21,6 +22,7 @@ import {
     horaAMinutos,
     minutosAHora,
 } from '../utils/horarios.js'
+import { esNumeroEntero, patronContiene } from '../utils/busqueda.js'
 import {
     enviarEmailTurnoCancelado,
     enviarEmailTurnoCreado,
@@ -74,6 +76,46 @@ const incluirRelaciones = (opciones: OpcionesRelaciones = {}) => {
               },
         { model: Agenda, as: 'agenda' },
     ]
+}
+
+function nombreCompleto(tabla: string) {
+    return fn(
+        'concat_ws',
+        ' ',
+        col(`${tabla}.nombre`),
+        col(`${tabla}.apellido`),
+    )
+}
+
+/**
+ * Condiciones (OR) de la búsqueda libre de turnos. Del profesional solo se
+ * usan datos públicos, que cualquier rol puede ver en el turno.
+ */
+function filtrosBusqueda(busqueda: unknown): WhereOptions[] | undefined {
+    if (typeof busqueda !== 'string' || busqueda === '') {
+        return undefined
+    }
+
+    const patron = { [Op.iLike]: patronContiene(busqueda) }
+    const condiciones: WhereOptions[] = [
+        { motivo: patron },
+        // estado es un ENUM y fecha un DATE: se castean a texto para el ILIKE
+        condicion(cast(col('Turno.estado'), 'TEXT'), patron),
+        condicion(cast(col('Turno.fecha'), 'TEXT'), patron),
+        { '$paciente.nombre$': patron },
+        { '$paciente.apellido$': patron },
+        condicion(nombreCompleto('paciente'), patron),
+        { '$profesional.nombre$': patron },
+        { '$profesional.apellido$': patron },
+        { '$profesional.especialidad$': patron },
+        condicion(nombreCompleto('profesional'), patron),
+    ]
+
+    if (esNumeroEntero(busqueda)) {
+        condiciones.push({ id: Number(busqueda) })
+    }
+
+    return condiciones
 }
 
 function normalizarHoraTurno(hora: string): string {
@@ -238,7 +280,7 @@ export class TurnoService {
         filtros: Record<string, string | number> = {},
         opciones: OpcionesRelaciones = {},
     ) {
-        const where: Record<string, unknown> = {}
+        const where: Record<string | symbol, unknown> = {}
 
         if (filtros.profesionalId) {
             where.profesionalId = filtros.profesionalId
@@ -254,6 +296,14 @@ export class TurnoService {
 
         if (filtros.estado) {
             where.estado = filtros.estado
+        }
+
+        // Se combina con AND con los filtros anteriores (incluido el alcance
+        // por rol), así la búsqueda nunca amplía los turnos visibles.
+        const busqueda = filtrosBusqueda(filtros.busqueda)
+
+        if (busqueda) {
+            where[Op.or] = busqueda
         }
 
         return Turno.findAll({

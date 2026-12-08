@@ -16,6 +16,7 @@ import {
 import { normalizarHora } from '../utils/horarios.js'
 import { validarFecha } from '../utils/validacion.js'
 import { validarId } from '../utils/validarId.js'
+import { normalizarBusqueda } from '../utils/busqueda.js'
 
 function usuarioAutenticado(req: Request) {
     if (!req.usuario) {
@@ -152,8 +153,13 @@ function filtrosPorAlcance(
     alcance: AlcanceTurnos,
     query: Request['query'],
 ): Record<string, string | number> {
+    // Cualquier rol puede buscar: el service la combina con AND con el alcance.
+    const busqueda = normalizarBusqueda(query.busqueda)
+    const conBusqueda = (filtros: Record<string, string | number>) =>
+        busqueda === undefined ? filtros : { ...filtros, busqueda }
+
     if (alcance.tipo === 'TODOS') {
-        return filtrosDeAdmin(query)
+        return conBusqueda(filtrosDeAdmin(query))
     }
 
     // PACIENTE y PROFESIONAL pueden filtrar por fecha y estado, pero nunca
@@ -173,7 +179,7 @@ function filtrosPorAlcance(
         filtros.profesionalId = alcance.profesionalId
     }
 
-    return filtros
+    return conBusqueda(filtros)
 }
 
 export class TurnoController {

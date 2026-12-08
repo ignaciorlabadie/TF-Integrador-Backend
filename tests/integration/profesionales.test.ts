@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import request from 'supertest'
 import jwt from 'jsonwebtoken'
+import { Op } from 'sequelize'
 
 vi.mock('../../src/models/index.js', async () => {
     const mocks = await import('../helpers/mocksModelos.js')
@@ -105,6 +106,54 @@ describe('GET /profesionales', () => {
             telefono: '+5491112345678',
             matricula: 'MP-12345',
         })
+    })
+
+    it('debe filtrar en la base cuando llega busqueda', async () => {
+        vi.mocked(profesionalModel.findAll).mockResolvedValue([])
+
+        const respuesta = await request(app)
+            .get('/api/profesionales?busqueda=cardio')
+            .set('Authorization', `Bearer ${tokenPara(1, 'ADMIN')}`)
+
+        expect(respuesta.status).toBe(200)
+        expect(profesionalModel.findAll).toHaveBeenCalledWith(
+            expect.objectContaining({
+                where: {
+                    [Op.or]: expect.arrayContaining([
+                        { especialidad: { [Op.iLike]: '%cardio%' } },
+                        { dni: { [Op.iLike]: '%cardio%' } },
+                    ]),
+                },
+                order: [['id', 'ASC']],
+            }),
+        )
+    })
+
+    it('no debe buscar por DNI si quien busca es un PACIENTE', async () => {
+        vi.mocked(profesionalModel.findAll).mockResolvedValue([])
+
+        const respuesta = await request(app)
+            .get('/api/profesionales?busqueda=12345678')
+            .set('Authorization', `Bearer ${tokenPara(1, 'PACIENTE')}`)
+
+        expect(respuesta.status).toBe(200)
+
+        const { where } = vi.mocked(profesionalModel.findAll).mock
+            .calls[0][0] as { where: Record<symbol, unknown[]> }
+
+        expect(where[Op.or]).not.toContainEqual({
+            dni: { [Op.iLike]: '%12345678%' },
+        })
+    })
+
+    it('debe responder 400 si la búsqueda llega repetida', async () => {
+        const respuesta = await request(app)
+            .get('/api/profesionales?busqueda=a&busqueda=b')
+            .set('Authorization', `Bearer ${tokenPara(1, 'ADMIN')}`)
+
+        expect(respuesta.status).toBe(400)
+        expect(respuesta.body).toHaveProperty('mensaje')
+        expect(profesionalModel.findAll).not.toHaveBeenCalled()
     })
 })
 

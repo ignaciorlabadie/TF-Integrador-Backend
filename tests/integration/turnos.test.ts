@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import request from 'supertest'
 import jwt from 'jsonwebtoken'
+import { Op } from 'sequelize'
 
 vi.mock('../../src/models/index.js', async () => {
     const mocks = await import('../helpers/mocksModelos.js')
@@ -210,6 +211,34 @@ describe('GET /api/turnos', () => {
         expect(turnoModel.findAll).toHaveBeenCalledWith(
             expect.objectContaining({ where: { profesionalId: 2 } }),
         )
+    })
+
+    it('un PACIENTE busca solo dentro de sus turnos', async () => {
+        const respuesta = await request(app)
+            .get('/api/turnos?busqueda=control&pacienteId=99')
+            .set('Authorization', auth('PACIENTE'))
+
+        expect(respuesta.status).toBe(200)
+        expect(turnoModel.findAll).toHaveBeenCalledWith(
+            expect.objectContaining({
+                where: {
+                    pacienteId: 4,
+                    [Op.or]: expect.arrayContaining([
+                        { motivo: { [Op.iLike]: '%control%' } },
+                    ]),
+                },
+            }),
+        )
+    })
+
+    it('responde 400 si la búsqueda llega repetida', async () => {
+        const respuesta = await request(app)
+            .get('/api/turnos?busqueda=a&busqueda=b')
+            .set('Authorization', auth('ADMIN'))
+
+        expect(respuesta.status).toBe(400)
+        expect(respuesta.body).toHaveProperty('mensaje')
+        expect(turnoModel.findAll).not.toHaveBeenCalled()
     })
 
     it('responde una lista vacía si el paciente no tiene perfil', async () => {

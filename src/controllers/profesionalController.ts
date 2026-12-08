@@ -7,6 +7,7 @@ import type { CrearProfesional } from '../types/CrearProfesional.js'
 import { AppError } from '../errors/AppError.js'
 import { MENSAJES } from '../errors/mensajes.js'
 import { validarId } from '../utils/validarId.js'
+import { normalizarBusqueda } from '../utils/busqueda.js'
 import {
     esDniValido,
     esTelefonoValido,
@@ -177,7 +178,10 @@ function validarDatosActualizacion(
 export class ProfesionalController {
     async listar(req: Request, res: Response, next: NextFunction) {
         try {
-            const profesionales = await profesionalService.listar()
+            const busqueda = normalizarBusqueda(req.query.busqueda)
+            const profesionales = await profesionalService.listar(busqueda, {
+                buscarEnDatosSensibles: req.usuario?.rol === 'ADMIN',
+            })
 
             return res
                 .status(200)
