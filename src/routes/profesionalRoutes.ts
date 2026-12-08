@@ -19,6 +19,18 @@ const router = Router()
  *       que ve su propio perfil completo.
  *     security:
  *       - bearerAuth: []
+ *     parameters:
+ *       - name: busqueda
+ *         in: query
+ *         required: false
+ *         description: >-
+ *           Texto a buscar (sin distinguir mayúsculas) en nombre, apellido,
+ *           nombre completo o especialidad. Solo para ADMIN, también en DNI,
+ *           teléfono y matrícula. Si es un número, también busca por id exacto.
+ *         schema:
+ *           type: string
+ *           maxLength: 100
+ *           example: cardio
  *     responses:
  *       '200':
  *         description: Listado de profesionales ordenado por id ascendente.
@@ -30,6 +42,8 @@ const router = Router()
  *                 oneOf:
  *                   - $ref: '#/components/schemas/Profesional'
  *                   - $ref: '#/components/schemas/ProfesionalPublico'
+ *       '400':
+ *         $ref: '#/components/responses/DatosInvalidos'
  *       '401':
  *         $ref: '#/components/responses/NoAutenticado'
  */
