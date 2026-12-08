@@ -392,6 +392,54 @@ describe('turnoService.listar', () => {
         )
     })
 
+    it('combina la búsqueda con los demás filtros', async () => {
+        await turnoService.listar({ pacienteId: 4, busqueda: 'control' })
+
+        const { where } = vi.mocked(turnoModel.findAll).mock.calls[0][0] as {
+            where: Record<string | symbol, unknown>
+        }
+        const patron = { [Op.iLike]: '%control%' }
+
+        // El alcance (pacienteId) queda fuera del OR: la búsqueda no lo amplía.
+        expect(where.pacienteId).toBe(4)
+        expect(where[Op.or]).toEqual(
+            expect.arrayContaining([
+                { motivo: patron },
+                { '$paciente.nombre$': patron },
+                { '$paciente.apellido$': patron },
+                { '$profesional.nombre$': patron },
+                { '$profesional.apellido$': patron },
+                { '$profesional.especialidad$': patron },
+            ]),
+        )
+        expect(where[Op.or]).not.toContainEqual(
+            expect.objectContaining({ id: expect.anything() }),
+        )
+    })
+
+    it('busca también por id si el término es numérico', async () => {
+        await turnoService.listar({ busqueda: '15' })
+
+        const { where } = vi.mocked(turnoModel.findAll).mock.calls[0][0] as {
+            where: Record<symbol, unknown[]>
+        }
+
+        expect(where[Op.or]).toContainEqual({ id: 15 })
+    })
+
+    it('no busca en datos sensibles del profesional', async () => {
+        await turnoService.listar({ busqueda: '123' })
+
+        const { where } = vi.mocked(turnoModel.findAll).mock.calls[0][0] as {
+            where: Record<symbol, unknown[]>
+        }
+        const claves = where[Op.or].flatMap((c) => Object.keys(c as object))
+
+        expect(claves).not.toContain('$profesional.dni$')
+        expect(claves).not.toContain('$profesional.telefono$')
+        expect(claves).not.toContain('$profesional.matricula$')
+    })
+
     it('usa un where vacío si no hay filtros', async () => {
         await turnoService.listar()
 
