@@ -21,6 +21,7 @@ export const MENSAJES = {
     PASSWORD_ACTUAL_REQUERIDA:
         'Para cambiar tu email o tu contraseña tenés que ingresar tu contraseña actual',
     PASSWORD_ACTUAL_INCORRECTA: 'La contraseña actual es incorrecta',
+    NO_PUEDE_DESACTIVARSE: 'No podés desactivar tu propia cuenta',
 
     // Profesionales
     PROFESIONAL_NO_ENCONTRADO: 'Profesional no encontrado',

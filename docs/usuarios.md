@@ -270,6 +270,7 @@ Devuelve la cuenta actualizada con los atributos públicos:
 | `403`  | `No tenés permisos para realizar esta acción`                                   | No es `ADMIN` ni el propio usuario, o intenta cambiar `activo` sin ser `ADMIN` |
 | `404`  | `Usuario no encontrado`                                                         | No existe una cuenta con ese ID                                                |
 | `409`  | `El email ya está registrado`                                                   | El nuevo email pertenece a otra cuenta                                         |
+| `409`  | `No podés desactivar tu propia cuenta`                                          | Envía `activo: false` para su propia cuenta                                    |
 
 ---
 
@@ -293,15 +294,20 @@ usuario desactivado no puede iniciar sesión.
 }
 ```
 
+> Nadie puede desactivar su propia cuenta. Como solo un `ADMIN` activo puede
+> desactivar cuentas, esto asegura que siempre quede al menos un `ADMIN`
+> activo en el sistema.
+
 ### Errores
 
-| Código | Mensaje                                       | Causa                              |
-| ------ | --------------------------------------------- | ---------------------------------- |
-| `400`  | `El ID debe ser un número entero positivo`    | `id` no es un entero positivo      |
-| `401`  | `Token de autorización requerido`             | Falta el token                     |
-| `403`  | `No tenés permisos para realizar esta acción` | El token no es de un `ADMIN`       |
-| `404`  | `Usuario no encontrado`                       | No existe una cuenta con ese ID    |
-| `409`  | `El usuario ya está desactivado`              | La cuenta ya tenía `activo: false` |
+| Código | Mensaje                                       | Causa                               |
+| ------ | --------------------------------------------- | ----------------------------------- |
+| `400`  | `El ID debe ser un número entero positivo`    | `id` no es un entero positivo       |
+| `401`  | `Token de autorización requerido`             | Falta el token                      |
+| `403`  | `No tenés permisos para realizar esta acción` | El token no es de un `ADMIN`        |
+| `404`  | `Usuario no encontrado`                       | No existe una cuenta con ese ID     |
+| `409`  | `El usuario ya está desactivado`              | La cuenta ya tenía `activo: false`  |
+| `409`  | `No podés desactivar tu propia cuenta`        | El `id` es el del usuario del token |
 
 ---
 

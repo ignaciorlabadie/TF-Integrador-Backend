@@ -456,6 +456,37 @@ describe('usuarioService', () => {
         expect(usuario.email).toBe('usuario@example.com')
     })
 
+    it('debe impedir que un usuario se desactive a sí mismo', async () => {
+        await expect(usuarioService.desactivar(5, 5)).rejects.toMatchObject({
+            statusCode: 409,
+            message: MENSAJES.NO_PUEDE_DESACTIVARSE,
+        })
+        await expect(
+            usuarioService.actualizar(5, { activo: false }, 5),
+        ).rejects.toMatchObject({
+            statusCode: 409,
+            message: MENSAJES.NO_PUEDE_DESACTIVARSE,
+        })
+        expect(Usuario.findByPk).not.toHaveBeenCalled()
+    })
+
+    it('debe permitir que un usuario se mantenga activo al editarse', async () => {
+        const usuario = {
+            id: 5,
+            email: 'admin@example.com',
+            activo: true,
+            save: vi.fn(),
+        }
+
+        vi.mocked(Usuario.findByPk)
+            .mockResolvedValueOnce(usuario as never)
+            .mockResolvedValueOnce(usuario as never)
+
+        await usuarioService.actualizar(5, { activo: true }, 5)
+
+        expect(usuario.save).toHaveBeenCalled()
+    })
+
     it('debe rechazar la actualización si el usuario no existe', async () => {
         vi.mocked(Usuario.findByPk).mockResolvedValue(null)
 

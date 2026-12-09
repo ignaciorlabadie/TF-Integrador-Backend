@@ -230,7 +230,8 @@ router.put(
  *     summary: Desactiva una cuenta
  *     description: >
  *       No elimina la cuenta: cambia activo a false. Un usuario desactivado no
- *       puede iniciar sesión.
+ *       puede iniciar sesión y sus tokens dejan de servir. Nadie puede
+ *       desactivar su propia cuenta (409), así siempre queda un ADMIN activo.
  *     security:
  *       - bearerAuth: []
  *     parameters:

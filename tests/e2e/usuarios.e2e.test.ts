@@ -143,3 +143,20 @@ describe('PUT /api/usuarios/:id (cambio de email)', () => {
         expect(verificado.status).toBe(200)
     })
 })
+
+describe('PATCH /api/usuarios/:id/desactivar (cuenta propia)', () => {
+    it('no deja que el único admin se desactive a sí mismo', async () => {
+        const admin = base.admin()
+
+        const respuesta = await request(app)
+            .patch(`/api/usuarios/${admin.id}/desactivar`)
+            .set('Authorization', authorization(admin.token))
+        expect(respuesta.status).toBe(409)
+
+        const sigueActivo = await request(app)
+            .get(`/api/usuarios/${admin.id}`)
+            .set('Authorization', authorization(admin.token))
+        expect(sigueActivo.status).toBe(200)
+        expect(sigueActivo.body.activo).toBe(true)
+    })
+})

@@ -396,11 +396,15 @@ describe('usuarioController', () => {
 
         await usuarioController.actualizar(req, res, next)
 
-        expect(usuarioService.actualizar).toHaveBeenCalledWith(1, {
-            email: undefined,
-            activo: false,
-            password: undefined,
-        })
+        expect(usuarioService.actualizar).toHaveBeenCalledWith(
+            1,
+            {
+                email: undefined,
+                activo: false,
+                password: undefined,
+            },
+            99,
+        )
         expect(res.status).toHaveBeenCalledWith(200)
         expect(res.json).toHaveBeenCalledWith(usuario)
     })
@@ -422,12 +426,16 @@ describe('usuarioController', () => {
 
         await usuarioController.actualizar(req, res, next)
 
-        expect(usuarioService.actualizar).toHaveBeenCalledWith(1, {
-            email: undefined,
-            activo: undefined,
-            password: '12345678',
-            passwordActual: 'clave-actual',
-        })
+        expect(usuarioService.actualizar).toHaveBeenCalledWith(
+            1,
+            {
+                email: undefined,
+                activo: undefined,
+                password: '12345678',
+                passwordActual: 'clave-actual',
+            },
+            1,
+        )
         expect(res.status).toHaveBeenCalledWith(200)
     })
 
@@ -466,11 +474,15 @@ describe('usuarioController', () => {
 
         await usuarioController.actualizar(req, res, next)
 
-        expect(usuarioService.actualizar).toHaveBeenCalledWith(2, {
-            email: undefined,
-            activo: undefined,
-            password: '12345678',
-        })
+        expect(usuarioService.actualizar).toHaveBeenCalledWith(
+            2,
+            {
+                email: undefined,
+                activo: undefined,
+                password: '12345678',
+            },
+            1,
+        )
         expect(res.status).toHaveBeenCalledWith(200)
     })
 
@@ -529,11 +541,15 @@ describe('usuarioController', () => {
 
         vi.mocked(usuarioService.desactivar).mockResolvedValue(usuario as never)
 
-        const { req, res, next } = crearMocks({}, { id: '1' })
+        const { req, res, next } = crearMocks(
+            {},
+            { id: '1' },
+            { id: 99, email: 'admin@test.com', rol: 'ADMIN' },
+        )
 
         await usuarioController.desactivar(req, res, next)
 
-        expect(usuarioService.desactivar).toHaveBeenCalledWith(1)
+        expect(usuarioService.desactivar).toHaveBeenCalledWith(1, 99)
         expect(res.status).toHaveBeenCalledWith(200)
         expect(res.json).toHaveBeenCalledWith(usuario)
     })
