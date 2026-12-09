@@ -1,7 +1,8 @@
 import request from 'supertest'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import app from '../../src/app.js'
+import { enviarEmailVerificacion } from '../../src/services/emailService.js'
 import { usarBase } from './helpers/db.js'
 import { authorization, crearPaciente, login } from './helpers/fixtures.js'
 
@@ -103,5 +104,42 @@ describe('PUT /api/usuarios/:id (contraseña actual)', () => {
             'NuevaPassword123',
         )
         expect(nuevoLogin.status).toBe(200)
+    })
+})
+
+describe('PUT /api/usuarios/:id (cambio de email)', () => {
+    it('obliga a confirmar el nuevo email antes de volver a iniciar sesión', async () => {
+        vi.mocked(enviarEmailVerificacion).mockClear()
+        await crearPaciente({ email: 'paciente.viejo@tfi.local.com' })
+
+        const sesion = await login('paciente.viejo@tfi.local.com')
+        const usuarioId = sesion.body.usuario.id as number
+
+        const cambio = await request(app)
+            .put(`/api/usuarios/${usuarioId}`)
+            .set('Authorization', authorization(sesion.body.token as string))
+            .send({
+                email: 'paciente.nuevo@tfi.local.com',
+                passwordActual: 'Password123',
+            })
+        expect(cambio.status).toBe(200)
+        expect(cambio.body.emailVerificado).toBe(false)
+
+        expect(enviarEmailVerificacion).toHaveBeenCalledTimes(1)
+        const [destino, token] = vi.mocked(enviarEmailVerificacion).mock
+            .calls[0]!
+
+        expect(destino).toBe('paciente.nuevo@tfi.local.com')
+
+        const sinVerificar = await login('paciente.nuevo@tfi.local.com')
+        expect(sinVerificar.status).toBe(403)
+
+        const verificacion = await request(app)
+            .post('/api/auth/verificar-email')
+            .send({ token })
+        expect(verificacion.status).toBe(200)
+
+        const verificado = await login('paciente.nuevo@tfi.local.com')
+        expect(verificado.status).toBe(200)
     })
 })

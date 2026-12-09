@@ -15,7 +15,10 @@ import {
     generarTokenReseteo,
     obtenerTtlVerificacionEmailHoras,
 } from '../utils/tokens.js'
-import { enviarEmailBienvenida } from './emailService.js'
+import {
+    enviarEmailBienvenida,
+    enviarEmailVerificacion,
+} from './emailService.js'
 
 const atributosUsuario = {
     attributes: ATRIBUTOS_USUARIO_PUBLICOS,
@@ -56,6 +59,19 @@ function filtroBusqueda(busqueda?: string): { where?: WhereOptions } {
     }
 
     return { where: { [Op.or]: condiciones } }
+}
+
+/** Token y vencimiento para confirmar un email (cuenta nueva o email cambiado). */
+function nuevaVerificacionEmail() {
+    const { token, hash } = generarTokenReseteo()
+
+    return {
+        token,
+        hash,
+        expiresAt: new Date(
+            Date.now() + obtenerTtlVerificacionEmailHoras() * 60 * 60 * 1000,
+        ),
+    }
 }
 
 export class UsuarioService {
@@ -101,7 +117,7 @@ export class UsuarioService {
 
         // Toda cuenta nueva arranca sin verificar: el link del email de
         // bienvenida la habilita para iniciar sesión.
-        const { token, hash } = generarTokenReseteo()
+        const verificacion = nuevaVerificacionEmail()
 
         try {
             const usuario = await Usuario.create(
@@ -113,16 +129,13 @@ export class UsuarioService {
                         ? { activo: datos.activo }
                         : {}),
                     emailVerificado: false,
-                    verificacionEmailTokenHash: hash,
-                    verificacionEmailExpiresAt: new Date(
-                        Date.now() +
-                            obtenerTtlVerificacionEmailHoras() * 60 * 60 * 1000,
-                    ),
+                    verificacionEmailTokenHash: verificacion.hash,
+                    verificacionEmailExpiresAt: verificacion.expiresAt,
                 },
                 opcionesTransaccion(opciones.transaction),
             )
 
-            return { usuario, tokenVerificacion: token }
+            return { usuario, tokenVerificacion: verificacion.token }
         } catch (error) {
             if (esDuplicadoDe(error, 'email')) {
                 throw new AppError(409, MENSAJES.EMAIL_YA_REGISTRADO)
@@ -170,6 +183,8 @@ export class UsuarioService {
             throw new AppError(400, MENSAJES.PASSWORD_ACTUAL_INCORRECTA)
         }
 
+        let tokenVerificacion: string | undefined
+
         if (datos.email !== undefined) {
             const email = normalizarEmail(datos.email)
 
@@ -181,7 +196,17 @@ export class UsuarioService {
                 throw new AppError(409, MENSAJES.EMAIL_YA_REGISTRADO)
             }
 
-            usuario.email = email
+            // Un email nuevo hay que confirmarlo igual que en el alta: hasta
+            // entonces la cuenta no puede iniciar sesión.
+            if (email !== usuario.email) {
+                const verificacion = nuevaVerificacionEmail()
+
+                usuario.email = email
+                usuario.emailVerificado = false
+                usuario.verificacionEmailTokenHash = verificacion.hash
+                usuario.verificacionEmailExpiresAt = verificacion.expiresAt
+                tokenVerificacion = verificacion.token
+            }
         }
 
         if (datos.activo !== undefined) {
@@ -200,6 +225,17 @@ export class UsuarioService {
             }
 
             throw error
+        }
+
+        if (tokenVerificacion !== undefined) {
+            enviarEmailVerificacion(usuario.email, tokenVerificacion).catch(
+                (error) => {
+                    console.error(
+                        'No se pudo enviar el email de verificación',
+                        error,
+                    )
+                },
+            )
         }
 
         return Usuario.findByPk(id, {

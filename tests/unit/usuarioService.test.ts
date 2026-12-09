@@ -20,12 +20,16 @@ vi.mock('bcryptjs', () => ({
 
 vi.mock('../../src/services/emailService.js', () => ({
     enviarEmailBienvenida: vi.fn(),
+    enviarEmailVerificacion: vi.fn(),
 }))
 
 import Usuario from '../../src/models/Usuario.js'
 import bcrypt from 'bcryptjs'
 
-import { enviarEmailBienvenida } from '../../src/services/emailService.js'
+import {
+    enviarEmailBienvenida,
+    enviarEmailVerificacion,
+} from '../../src/services/emailService.js'
 import { usuarioService } from '../../src/services/usuarioService.js'
 import { hashearToken } from '../../src/utils/tokens.js'
 import { MENSAJES } from '../../src/errors/mensajes.js'
@@ -38,6 +42,7 @@ const CAMPOS_VERIFICACION = {
 
 beforeEach(() => {
     vi.clearAllMocks()
+    vi.mocked(enviarEmailVerificacion).mockResolvedValue(undefined)
     vi.mocked(enviarEmailBienvenida).mockResolvedValue(undefined)
 })
 
@@ -613,6 +618,83 @@ describe('usuarioService', () => {
         })
         expect(usuario.email).toBe('nuevo@example.com')
         expect(usuario.save).toHaveBeenCalled()
+    })
+
+    it('debe pedir verificar de nuevo el email cuando cambia', async () => {
+        const usuario = {
+            id: 1,
+            email: 'viejo@example.com',
+            activo: true,
+            emailVerificado: true,
+            verificacionEmailTokenHash: null as string | null,
+            verificacionEmailExpiresAt: null as Date | null,
+            save: vi.fn(),
+        }
+
+        vi.mocked(Usuario.findByPk)
+            .mockResolvedValueOnce(usuario as never)
+            .mockResolvedValueOnce(usuario as never)
+        vi.mocked(Usuario.findOne).mockResolvedValue(null)
+
+        await usuarioService.actualizar(1, { email: 'nuevo@example.com' })
+
+        expect(usuario.emailVerificado).toBe(false)
+        expect(usuario.verificacionEmailExpiresAt).toBeInstanceOf(Date)
+
+        const token = vi.mocked(enviarEmailVerificacion).mock.calls[0]?.[1]
+
+        expect(enviarEmailVerificacion).toHaveBeenCalledWith(
+            'nuevo@example.com',
+            expect.any(String),
+        )
+        // Se guarda el hash, nunca el token en claro
+        expect(usuario.verificacionEmailTokenHash).toBe(
+            hashearToken(token as string),
+        )
+    })
+
+    it('no debe pedir verificar el email si no cambió', async () => {
+        const usuario = {
+            id: 1,
+            email: 'usuario@example.com',
+            activo: true,
+            emailVerificado: true,
+            save: vi.fn(),
+        }
+
+        vi.mocked(Usuario.findByPk)
+            .mockResolvedValueOnce(usuario as never)
+            .mockResolvedValueOnce(usuario as never)
+        vi.mocked(Usuario.findOne).mockResolvedValue({ id: 1 } as never)
+
+        await usuarioService.actualizar(1, { email: ' Usuario@Example.com ' })
+
+        expect(usuario.emailVerificado).toBe(true)
+        expect(enviarEmailVerificacion).not.toHaveBeenCalled()
+    })
+
+    it('no debe fallar la actualización si no se puede enviar el email de verificación', async () => {
+        const usuario = {
+            id: 1,
+            email: 'viejo@example.com',
+            activo: true,
+            emailVerificado: true,
+            save: vi.fn(),
+        }
+        const consola = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+        vi.mocked(Usuario.findByPk)
+            .mockResolvedValueOnce(usuario as never)
+            .mockResolvedValueOnce(usuario as never)
+        vi.mocked(Usuario.findOne).mockResolvedValue(null)
+        vi.mocked(enviarEmailVerificacion).mockRejectedValue(new Error('Brevo'))
+
+        await expect(
+            usuarioService.actualizar(1, { email: 'nuevo@example.com' }),
+        ).resolves.toBeDefined()
+
+        await vi.waitFor(() => expect(consola).toHaveBeenCalled())
+        consola.mockRestore()
     })
 
     it('debe devolver 409 si la base rechaza el email al actualizar', async () => {

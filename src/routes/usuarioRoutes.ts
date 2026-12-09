@@ -176,7 +176,10 @@ router.get(
  *     description: >
  *       Accesible por un ADMIN o por el propio usuario autenticado. Solo un
  *       ADMIN puede modificar el campo activo. Para cambiar el email o la
- *       contraseña de la propia cuenta hay que enviar passwordActual.
+ *       contraseña de la propia cuenta hay que enviar passwordActual. Si el
+ *       email cambia, la cuenta queda con emailVerificado en false y se envía
+ *       un link de confirmación a la nueva dirección; hasta confirmarlo, el
+ *       login responde 403.
  *     security:
  *       - bearerAuth: []
  *     parameters:
