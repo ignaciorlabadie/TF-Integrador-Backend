@@ -175,7 +175,8 @@ router.get(
  *     summary: Actualiza email, contraseña o estado de una cuenta
  *     description: >
  *       Accesible por un ADMIN o por el propio usuario autenticado. Solo un
- *       ADMIN puede modificar el campo activo.
+ *       ADMIN puede modificar el campo activo. Para cambiar el email o la
+ *       contraseña de la propia cuenta hay que enviar passwordActual.
  *     security:
  *       - bearerAuth: []
  *     parameters:

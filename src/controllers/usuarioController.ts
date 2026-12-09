@@ -87,7 +87,7 @@ export class UsuarioController {
         try {
             const id = validarId(req.params.id)
 
-            const { email, activo, password } = req.body
+            const { email, activo, password, passwordActual } = req.body
 
             if (
                 email === undefined &&
@@ -113,10 +113,25 @@ export class UsuarioController {
                 throw new AppError(403, MENSAJES.SIN_PERMISOS)
             }
 
+            // Cambiar las credenciales de la propia cuenta exige la contraseña
+            // actual: con un token robado no alcanza para apropiarse de ella.
+            // Un ADMIN que edita otra cuenta no la necesita.
+            const cambiaCredencialesPropias =
+                req.usuario?.id === id &&
+                (email !== undefined || password !== undefined)
+
+            if (
+                cambiaCredencialesPropias &&
+                (typeof passwordActual !== 'string' || !passwordActual)
+            ) {
+                throw new AppError(400, MENSAJES.PASSWORD_ACTUAL_REQUERIDA)
+            }
+
             const usuario = await usuarioService.actualizar(id, {
                 email,
                 activo,
                 password,
+                ...(cambiaCredencialesPropias ? { passwordActual } : {}),
             })
 
             return res.status(200).json(usuario)

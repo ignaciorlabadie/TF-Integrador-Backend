@@ -7,7 +7,7 @@ import type { CrearUsuario } from '../types/CrearUsuario.js'
 import type { ActualizarUsuario } from '../types/ActualizarUsuario.js'
 import { AppError } from '../errors/AppError.js'
 import { MENSAJES } from '../errors/mensajes.js'
-import { hashPassword } from '../utils/passwords.js'
+import { hashPassword, verificarPassword } from '../utils/passwords.js'
 import { normalizarEmail } from '../utils/validacion.js'
 import { esDuplicadoDe } from '../utils/erroresDb.js'
 import { esNumeroEntero, patronContiene } from '../utils/busqueda.js'
@@ -161,6 +161,13 @@ export class UsuarioService {
 
         if (!usuario) {
             throw new AppError(404, 'Usuario no encontrado')
+        }
+
+        if (
+            datos.passwordActual !== undefined &&
+            !(await verificarPassword(datos.passwordActual, usuario.password))
+        ) {
+            throw new AppError(400, MENSAJES.PASSWORD_ACTUAL_INCORRECTA)
         }
 
         if (datos.email !== undefined) {
