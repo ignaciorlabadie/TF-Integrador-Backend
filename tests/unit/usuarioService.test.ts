@@ -2,14 +2,17 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { Op, UniqueConstraintError } from 'sequelize'
 import type { Transaction } from 'sequelize'
 
-vi.mock('../../src/models/Usuario.js', () => ({
-    default: {
-        findAll: vi.fn(),
-        findByPk: vi.fn(),
-        findOne: vi.fn(),
-        create: vi.fn(),
-    },
-}))
+vi.mock('../../src/models/index.js', async () => {
+    const mocks = await import('../helpers/mocksModelos.js')
+
+    return mocks.modelosMock()
+})
+
+vi.mock('../../src/config/database.js', async () => {
+    const mocks = await import('../helpers/mocksModelos.js')
+
+    return { default: mocks.databaseMock() }
+})
 
 vi.mock('bcryptjs', () => ({
     default: {
@@ -23,7 +26,7 @@ vi.mock('../../src/services/emailService.js', () => ({
     enviarEmailVerificacion: vi.fn(),
 }))
 
-import Usuario from '../../src/models/Usuario.js'
+import { Usuario } from '../../src/models/index.js'
 import bcrypt from 'bcryptjs'
 
 import {

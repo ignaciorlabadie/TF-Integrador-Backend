@@ -1,6 +1,6 @@
 import jwt from 'jsonwebtoken'
 
-import Usuario from '../models/Usuario.js'
+import { Usuario } from '../models/index.js'
 import { AppError } from '../errors/AppError.js'
 import { MENSAJES } from '../errors/mensajes.js'
 import { enviarEmailRecuperacion } from './emailService.js'

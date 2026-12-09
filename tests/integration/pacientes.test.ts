@@ -8,12 +8,6 @@ vi.mock('../../src/models/index.js', async () => {
     return mocks.modelosMock()
 })
 
-vi.mock('../../src/models/Usuario.js', async () => {
-    const mocks = await import('../helpers/mocksModelos.js')
-
-    return { default: mocks.usuarioModel }
-})
-
 vi.mock('../../src/config/database.js', async () => {
     const mocks = await import('../helpers/mocksModelos.js')
 
