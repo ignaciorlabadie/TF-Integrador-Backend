@@ -1,16 +1,22 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('../../src/models/Usuario.js', () => ({
-    default: {
-        findOne: vi.fn(),
-    },
-}))
+vi.mock('../../src/models/index.js', async () => {
+    const mocks = await import('../helpers/mocksModelos.js')
+
+    return mocks.modelosMock()
+})
+
+vi.mock('../../src/config/database.js', async () => {
+    const mocks = await import('../helpers/mocksModelos.js')
+
+    return { default: mocks.databaseMock() }
+})
 
 vi.mock('../../src/services/emailService.js', () => ({
     enviarEmailRecuperacion: vi.fn(),
 }))
 
-import Usuario from '../../src/models/Usuario.js'
+import { Usuario } from '../../src/models/index.js'
 
 import { verificarEmail } from '../../src/services/authService.js'
 import { MENSAJES } from '../../src/errors/mensajes.js'

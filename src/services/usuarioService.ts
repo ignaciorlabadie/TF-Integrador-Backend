@@ -1,7 +1,7 @@
 import { Op, cast, col, where } from 'sequelize'
 import type { Transaction, WhereOptions } from 'sequelize'
 
-import Usuario from '../models/Usuario.js'
+import { Usuario } from '../models/index.js'
 import { ATRIBUTOS_USUARIO_PUBLICOS } from '../models/atributosUsuario.js'
 import type { CrearUsuario } from '../types/CrearUsuario.js'
 import type { ActualizarUsuario } from '../types/ActualizarUsuario.js'
