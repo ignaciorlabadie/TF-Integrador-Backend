@@ -4,13 +4,13 @@ Endpoints montados bajo `/api/auth`.
 
 ## Resumen
 
-| Método | Ruta                        | Acceso      | Descripción                                 |
-| ------ | --------------------------- | ----------- | ------------------------------------------- |
-| `POST` | `/api/auth/login`           | Público     | Inicia sesión y devuelve un JWT             |
-| `GET`  | `/api/auth/me`              | Autenticado | Devuelve el perfil del usuario del token    |
-| `POST` | `/api/auth/forgot-password` | Público     | Solicita el enlace de recuperación          |
-| `POST` | `/api/auth/reset-password`  | Público     | Establece una nueva contraseña con el token |
-| `POST` | `/api/auth/verificar-email` | Público     | Confirma el email de una cuenta nueva       |
+| Método | Ruta                        | Acceso      | Descripción                                               |
+| ------ | --------------------------- | ----------- | --------------------------------------------------------- |
+| `POST` | `/api/auth/login`           | Público     | Inicia sesión y devuelve un JWT                           |
+| `GET`  | `/api/auth/me`              | Autenticado | Devuelve el perfil del usuario del token                  |
+| `POST` | `/api/auth/forgot-password` | Público     | Solicita el enlace de recuperación                        |
+| `POST` | `/api/auth/reset-password`  | Público     | Establece una nueva contraseña con el token               |
+| `POST` | `/api/auth/verificar-email` | Público     | Confirma el email de una cuenta nueva o un email cambiado |
 
 ## Rutas protegidas
 
@@ -209,7 +209,8 @@ Establece una nueva contraseña usando el token recibido por email.
 
 ## POST /api/auth/verificar-email
 
-Confirma el email de una cuenta nueva con el token del enlace de bienvenida.
+Confirma el email de una cuenta nueva con el token del enlace de bienvenida, o
+el nuevo email de una cuenta existente.
 
 **Acceso:** público.
 
@@ -225,6 +226,10 @@ Confirma el email de una cuenta nueva con el token del enlace de bienvenida.
    `${FRONTEND_URL}/verificar-email?token=<token>`. La página del frontend
    llama a este endpoint con el token.
 4. Hasta verificar, `POST /api/auth/login` responde `403`.
+5. Si se cambia el email de una cuenta (`PUT /api/usuarios/:id`), vuelve a
+   `emailVerificado = false` con un token nuevo, y se envía el enlace a la
+   nueva dirección. Las sesiones abiertas siguen funcionando; el próximo
+   login necesita la confirmación.
 
 Las cuentas que ya existían al aplicar la migración (y las de los seeders)
 quedan con `emailVerificado = true`.

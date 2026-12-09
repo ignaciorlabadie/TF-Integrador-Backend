@@ -218,6 +218,13 @@ Actualiza el email, la contraseña o el estado de una cuenta.
 > incluido `ADMIN`) hay que enviar `passwordActual`. Así, un token robado no
 > alcanza para apropiarse de la cuenta. Un `ADMIN` que edita otra cuenta no
 > la necesita.
+>
+> Si el email cambia, la cuenta vuelve a `emailVerificado = false` y se envía
+> un enlace de confirmación a la nueva dirección (igual que en el alta, ver
+> [`POST /api/auth/verificar-email`](auth.md#post-apiauthverificar-email)).
+> La sesión actual sigue funcionando, pero el próximo login responde `403`
+> hasta confirmar. Enviar el mismo email (aunque cambien mayúsculas o
+> espacios) no dispara una nueva verificación.
 
 ### Body
 

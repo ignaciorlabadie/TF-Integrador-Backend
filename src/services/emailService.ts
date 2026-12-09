@@ -123,6 +123,45 @@ export async function enviarEmailBienvenida(
     })
 }
 
+/** Pide confirmar un email que se cambió en una cuenta existente. */
+export async function enviarEmailVerificacion(
+    email: string,
+    tokenVerificacion: string,
+): Promise<void> {
+    const url = `${obtenerUrlFrontend()}/verificar-email?token=${tokenVerificacion}`
+    const horas = obtenerTtlVerificacionEmailHoras()
+
+    const texto = [
+        'Hola,',
+        '',
+        'Se cambió el email de tu cuenta del Trabajo Final Integrador a esta dirección.',
+        '',
+        'Para seguir iniciando sesión, confirmá tu nuevo email ingresando al siguiente enlace:',
+        url,
+        '',
+        `El enlace vence en ${horas} horas.`,
+        'Si no pediste este cambio, comunicate con la administración.',
+    ].join('\n')
+
+    const html = `
+        <p>Hola,</p>
+        <p>Se cambió el email de tu cuenta del <strong>Trabajo Final Integrador</strong> a esta dirección.</p>
+        <p>Para seguir iniciando sesión, confirmá tu nuevo email:</p>
+        <p>
+            <a href="${url}">Confirmar mi email</a>
+        </p>
+        <p>El enlace vence en ${horas} horas.</p>
+        <p>Si no pediste este cambio, comunicate con la administración.</p>
+    `.trim()
+
+    await enviarConBrevo({
+        to: email,
+        subject: 'Confirmá tu nuevo email - Trabajo Final Integrador',
+        htmlContent: html,
+        textContent: texto,
+    })
+}
+
 export async function enviarEmailTurnoCreado(
     email: string,
     nombre: string,

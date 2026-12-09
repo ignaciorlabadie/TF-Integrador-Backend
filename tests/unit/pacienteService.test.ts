@@ -28,6 +28,7 @@ vi.mock('bcryptjs', () => ({
 
 vi.mock('../../src/services/emailService.js', () => ({
     enviarEmailBienvenida: vi.fn(),
+    enviarEmailVerificacion: vi.fn(),
 }))
 
 import bcrypt from 'bcryptjs'

@@ -30,6 +30,7 @@ vi.mock('bcryptjs', () => ({
 
 vi.mock('../../src/services/emailService.js', () => ({
     enviarEmailBienvenida: vi.fn(),
+    enviarEmailVerificacion: vi.fn(),
     enviarEmailRecuperacion: vi.fn(),
     enviarEmailTurnoCreado: vi.fn(),
     enviarEmailTurnoCancelado: vi.fn(),
@@ -37,7 +38,10 @@ vi.mock('../../src/services/emailService.js', () => ({
 
 import bcrypt from 'bcryptjs'
 import { usuarioModel, simularCuentaActiva } from '../helpers/mocksModelos.js'
-import { enviarEmailBienvenida } from '../../src/services/emailService.js'
+import {
+    enviarEmailBienvenida,
+    enviarEmailVerificacion,
+} from '../../src/services/emailService.js'
 import { MENSAJES } from '../../src/errors/mensajes.js'
 import app from '../../src/app.js'
 
@@ -56,6 +60,7 @@ beforeEach(() => {
     vi.stubEnv('JWT_SECRET', JWT_SECRET)
     vi.mocked(bcrypt.hash).mockResolvedValue('hash-de-prueba' as never)
     vi.mocked(enviarEmailBienvenida).mockResolvedValue(undefined)
+    vi.mocked(enviarEmailVerificacion).mockResolvedValue(undefined)
 })
 
 afterEach(() => {
@@ -335,6 +340,33 @@ describe('PUT /api/usuarios/:id', () => {
         expect(respuesta.status).toBe(200)
         expect(bcrypt.compare).toHaveBeenCalledWith('Password123', 'hash-viejo')
         expect(usuario.save).toHaveBeenCalled()
+    })
+
+    it('debe enviar el email de verificación al cambiar el email', async () => {
+        const usuario = {
+            id: 2,
+            email: 'otro@test.com',
+            password: 'hash-viejo',
+            rol: 'PROFESIONAL',
+            activo: true,
+            emailVerificado: true,
+            save: vi.fn(),
+        }
+
+        vi.mocked(usuarioModel.findByPk).mockResolvedValue(usuario as never)
+        vi.mocked(usuarioModel.findOne).mockResolvedValue(null)
+
+        const respuesta = await request(app)
+            .put('/api/usuarios/2')
+            .set('Authorization', `Bearer ${tokenPara(99, 'ADMIN')}`)
+            .send({ email: 'Nuevo@Test.com' })
+
+        expect(respuesta.status).toBe(200)
+        expect(usuario.emailVerificado).toBe(false)
+        expect(enviarEmailVerificacion).toHaveBeenCalledWith(
+            'nuevo@test.com',
+            expect.any(String),
+        )
     })
 
     it('debe responder 400 si el propio usuario no envía la contraseña actual', async () => {

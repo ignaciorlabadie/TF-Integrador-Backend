@@ -122,6 +122,8 @@ router.post('/reset-password', resetearPassword)
  *       confirmarlo, el login responde 403. El token es de un solo uso y vence
  *       según VERIFICACION_EMAIL_TTL_HORAS (48 por defecto). Si venció,
  *       restablecer la contraseña también marca el email como verificado.
+ *       Cambiar el email de una cuenta (PUT /usuarios/{id}) también la deja
+ *       sin verificar y envía el link a la nueva dirección.
  *     requestBody:
  *       required: true
  *       content:
