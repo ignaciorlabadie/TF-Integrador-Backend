@@ -42,6 +42,7 @@ import {
 
 import { enviarEmailBienvenida } from '../../src/services/emailService.js'
 import { pacienteService } from '../../src/services/pacienteService.js'
+import { MENSAJES } from '../../src/errors/mensajes.js'
 
 const datos = {
     email: 'paciente@example.com',
@@ -467,6 +468,7 @@ describe('pacienteService.eliminar', () => {
 
         await expect(pacienteService.eliminar(3)).rejects.toMatchObject({
             statusCode: 409,
+            message: MENSAJES.PACIENTE_CON_HISTORIAL,
         })
 
         expect(transactionMock).not.toHaveBeenCalled()
@@ -508,6 +510,68 @@ describe('pacienteService.eliminar', () => {
         expect(usuarioModel.destroy).toHaveBeenCalledWith({
             where: { id: 10 },
             transaction: { id: 'transaccion-mock' },
+        })
+    })
+})
+
+describe('pacienteService.desactivar / reactivar', () => {
+    it('debe desactivar la cuenta del paciente y conservar el perfil', async () => {
+        const paciente = { id: 3, usuarioId: 10, destroy: vi.fn() }
+        const usuario = { id: 10, activo: true, save: vi.fn() }
+
+        vi.mocked(pacienteModel.findByPk)
+            .mockResolvedValueOnce(paciente as never)
+            .mockResolvedValueOnce({ id: 3, usuario } as never)
+        vi.mocked(usuarioModel.findByPk).mockResolvedValue(usuario as never)
+
+        const resultado = await pacienteService.desactivar(3)
+
+        expect(usuario.activo).toBe(false)
+        expect(usuario.save).toHaveBeenCalled()
+        expect(paciente.destroy).not.toHaveBeenCalled()
+        expect(resultado).toEqual({ id: 3, usuario })
+    })
+
+    it('debe reactivar la cuenta del paciente', async () => {
+        const usuario = { id: 10, activo: false, save: vi.fn() }
+
+        vi.mocked(pacienteModel.findByPk)
+            .mockResolvedValueOnce({ id: 3, usuarioId: 10 } as never)
+            .mockResolvedValueOnce({ id: 3, usuario } as never)
+        vi.mocked(usuarioModel.findByPk).mockResolvedValue(usuario as never)
+
+        await pacienteService.reactivar(3)
+
+        expect(usuario.activo).toBe(true)
+        expect(usuario.save).toHaveBeenCalled()
+    })
+
+    it.each(['desactivar', 'reactivar'] as const)(
+        'debe responder 404 al %s un paciente inexistente',
+        async (accion) => {
+            vi.mocked(pacienteModel.findByPk).mockResolvedValue(null)
+
+            await expect(pacienteService[accion](999)).rejects.toMatchObject({
+                statusCode: 404,
+                message: MENSAJES.PACIENTE_NO_ENCONTRADO,
+            })
+            expect(usuarioModel.findByPk).not.toHaveBeenCalled()
+        },
+    )
+
+    it('debe responder 409 si el paciente ya estaba desactivado', async () => {
+        vi.mocked(pacienteModel.findByPk).mockResolvedValue({
+            id: 3,
+            usuarioId: 10,
+        } as never)
+        vi.mocked(usuarioModel.findByPk).mockResolvedValue({
+            id: 10,
+            activo: false,
+            save: vi.fn(),
+        } as never)
+
+        await expect(pacienteService.desactivar(3)).rejects.toMatchObject({
+            statusCode: 409,
         })
     })
 })

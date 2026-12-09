@@ -8,15 +8,22 @@ y una cuenta asociada en `users` con rol `PACIENTE`.
 
 ## Resumen
 
-| Método   | Ruta                 | Acceso      | Descripción                                 |
-| -------- | -------------------- | ----------- | ------------------------------------------- |
-| `POST`   | `/api/pacientes`     | Público     | Registra un paciente (cuenta + perfil)      |
-| `GET`    | `/api/pacientes`     | `ADMIN`     | Lista todos los pacientes                   |
-| `GET`    | `/api/pacientes/me`  | Autenticado | Devuelve el perfil del paciente autenticado |
-| `PUT`    | `/api/pacientes/me`  | Autenticado | Actualiza el perfil propio                  |
-| `GET`    | `/api/pacientes/:id` | `ADMIN`     | Obtiene un paciente por ID                  |
-| `PUT`    | `/api/pacientes/:id` | `ADMIN`     | Actualiza un paciente                       |
-| `DELETE` | `/api/pacientes/:id` | `ADMIN`     | Elimina un paciente y su cuenta             |
+| Método   | Ruta                            | Acceso      | Descripción                                   |
+| -------- | ------------------------------- | ----------- | --------------------------------------------- |
+| `POST`   | `/api/pacientes`                | Público     | Registra un paciente (cuenta + perfil)        |
+| `GET`    | `/api/pacientes`                | `ADMIN`     | Lista todos los pacientes                     |
+| `GET`    | `/api/pacientes/me`             | Autenticado | Devuelve el perfil del paciente autenticado   |
+| `PUT`    | `/api/pacientes/me`             | Autenticado | Actualiza el perfil propio                    |
+| `GET`    | `/api/pacientes/:id`            | `ADMIN`     | Obtiene un paciente por ID                    |
+| `PUT`    | `/api/pacientes/:id`            | `ADMIN`     | Actualiza un paciente                         |
+| `PATCH`  | `/api/pacientes/:id/desactivar` | `ADMIN`     | Baja lógica: desactiva la cuenta del paciente |
+| `PATCH`  | `/api/pacientes/:id/reactivar`  | `ADMIN`     | Reactiva la cuenta del paciente               |
+| `DELETE` | `/api/pacientes/:id`            | `ADMIN`     | Elimina un paciente y su cuenta               |
+
+> **Baja de un paciente.** Si el paciente no tiene historial (turnos ni
+> estudios), `DELETE` borra el perfil y la cuenta. Si tiene historial, no se
+> puede borrar sin perderlo: se lo desactiva con `PATCH .../desactivar`, que
+> conserva todos sus registros y le impide usar el sistema.
 
 > `GET /me` y `PUT /me` están pensados para usuarios con perfil de paciente.
 > Si el usuario autenticado no tiene perfil de paciente (por ejemplo, un
@@ -360,6 +367,48 @@ Devuelve el paciente actualizado con su usuario (mismo formato que
 
 ---
 
+## PATCH /api/pacientes/:id/desactivar
+
+Baja lógica de un paciente: desactiva su cuenta (`users.activo = false`).
+Se conservan el perfil, los turnos y los estudios. El paciente no puede iniciar
+sesión y sus tokens ya emitidos dejan de servir.
+
+**Acceso:** `Bearer` + rol `ADMIN`.
+
+### Respuesta `200`
+
+Devuelve el paciente con su cuenta (`usuario.activo: false`), con el mismo
+formato que `GET /api/pacientes/:id`.
+
+### Errores
+
+| Código | Mensaje                                       | Causa                            |
+| ------ | --------------------------------------------- | -------------------------------- |
+| `400`  | `El ID debe ser un número entero positivo`    | `id` no es un entero positivo    |
+| `401`  | `Token de autorización requerido`             | Falta el token                   |
+| `403`  | `No tenés permisos para realizar esta acción` | El token no es de un `ADMIN`     |
+| `404`  | `Paciente no encontrado`                      | No existe un paciente con ese ID |
+| `409`  | `El usuario ya está desactivado`              | La cuenta ya estaba desactivada  |
+
+---
+
+## PATCH /api/pacientes/:id/reactivar
+
+Vuelve a activar la cuenta de un paciente desactivado.
+
+**Acceso:** `Bearer` + rol `ADMIN`.
+
+### Respuesta `200`
+
+Devuelve el paciente con su cuenta (`usuario.activo: true`).
+
+### Errores
+
+Los mismos que `desactivar`, salvo el `409`: `El usuario ya está activo`
+si la cuenta no estaba desactivada.
+
+---
+
 ## DELETE /api/pacientes/:id
 
 Elimina un paciente y su cuenta de usuario asociada en una transacción.
@@ -379,16 +428,17 @@ Sin body.
 ### Comportamiento
 
 - No se permite eliminar un paciente que tenga **turnos** o **estudios**
-  asociados. En ese caso responde `409` y no borra nada.
+  asociados. En ese caso responde `409` y no borra nada: para darlo de baja
+  hay que desactivarlo (`PATCH /api/pacientes/:id/desactivar`).
 - Si se puede eliminar, se borra primero el registro de `pacientes` y luego la
   cuenta de `users`, dentro de una misma transacción.
 
 ### Errores
 
-| Código | Mensaje                                                                     | Causa                                    |
-| ------ | --------------------------------------------------------------------------- | ---------------------------------------- |
-| `400`  | `El ID debe ser un número entero positivo`                                  | `id` no es un entero positivo            |
-| `401`  | `Token de autorización requerido`                                           | Falta el token                           |
-| `403`  | `No tenés permisos para realizar esta acción`                               | El token no es de un `ADMIN`             |
-| `404`  | `Paciente no encontrado`                                                    | No existe un paciente con ese ID         |
-| `409`  | `No se puede eliminar el paciente porque tiene turnos o estudios asociados` | El paciente tiene registros dependientes |
+| Código | Mensaje                                                                                                     | Causa                                    |
+| ------ | ----------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
+| `400`  | `El ID debe ser un número entero positivo`                                                                  | `id` no es un entero positivo            |
+| `401`  | `Token de autorización requerido`                                                                           | Falta el token                           |
+| `403`  | `No tenés permisos para realizar esta acción`                                                               | El token no es de un `ADMIN`             |
+| `404`  | `Paciente no encontrado`                                                                                    | No existe un paciente con ese ID         |
+| `409`  | `No se puede eliminar el paciente porque tiene turnos o estudios asociados. Podés desactivarlo en su lugar` | El paciente tiene registros dependientes |

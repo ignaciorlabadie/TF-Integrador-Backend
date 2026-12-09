@@ -595,3 +595,65 @@ describe('DELETE /api/pacientes/:id', () => {
         )
     })
 })
+
+describe('PATCH /api/pacientes/:id/desactivar', () => {
+    it('debe responder 403 a un paciente', async () => {
+        const respuesta = await request(app)
+            .patch('/api/pacientes/3/desactivar')
+            .set('Authorization', `Bearer ${tokenPara(10, 'PACIENTE')}`)
+
+        expect(respuesta.status).toBe(403)
+    })
+
+    it('debe responder 404 si no existe', async () => {
+        vi.mocked(pacienteModel.findByPk).mockResolvedValue(null)
+
+        const respuesta = await request(app)
+            .patch('/api/pacientes/999/desactivar')
+            .set('Authorization', `Bearer ${tokenPara(99, 'ADMIN')}`)
+
+        expect(respuesta.status).toBe(404)
+    })
+
+    it('debe desactivar la cuenta del paciente', async () => {
+        const usuario = { id: 10, activo: true, save: vi.fn() }
+
+        vi.mocked(pacienteModel.findByPk)
+            .mockResolvedValueOnce({ id: 3, usuarioId: 10 } as never)
+            .mockResolvedValueOnce({
+                id: 3,
+                usuarioId: 10,
+                usuario: { id: 10, activo: false },
+            } as never)
+        vi.mocked(usuarioModel.findByPk).mockResolvedValue(usuario as never)
+
+        const respuesta = await request(app)
+            .patch('/api/pacientes/3/desactivar')
+            .set('Authorization', `Bearer ${tokenPara(99, 'ADMIN')}`)
+
+        expect(respuesta.status).toBe(200)
+        expect(respuesta.body.usuario.activo).toBe(false)
+        expect(usuario.activo).toBe(false)
+        expect(usuarioModel.destroy).not.toHaveBeenCalled()
+    })
+})
+
+describe('PATCH /api/pacientes/:id/reactivar', () => {
+    it('debe responder 409 si ya está activo', async () => {
+        vi.mocked(pacienteModel.findByPk).mockResolvedValue({
+            id: 3,
+            usuarioId: 10,
+        } as never)
+        vi.mocked(usuarioModel.findByPk).mockResolvedValue({
+            id: 10,
+            activo: true,
+            save: vi.fn(),
+        } as never)
+
+        const respuesta = await request(app)
+            .patch('/api/pacientes/3/reactivar')
+            .set('Authorization', `Bearer ${tokenPara(99, 'ADMIN')}`)
+
+        expect(respuesta.status).toBe(409)
+    })
+})

@@ -3,7 +3,15 @@ import { describe, expect, it } from 'vitest'
 
 import app from '../../src/app.js'
 import { usarBase } from './helpers/db.js'
-import { authorization, crearPaciente, login } from './helpers/fixtures.js'
+import {
+    authorization,
+    crearAgenda,
+    crearPaciente,
+    crearProfesional,
+    crearTurno,
+    login,
+    proximoDia,
+} from './helpers/fixtures.js'
 
 const base = usarBase()
 
@@ -112,5 +120,60 @@ describe('GET /api/pacientes?busqueda=', () => {
         await crearPaciente()
 
         expect(await buscar('%')).toEqual([])
+    })
+})
+
+describe('baja de un paciente con historial', () => {
+    it('no se puede eliminar, pero sí desactivar y reactivar', async () => {
+        const admin = base.admin()
+        const profesional = await crearProfesional(admin.token)
+        const agenda = await crearAgenda(admin.token, profesional.body.id)
+        const paciente = await crearPaciente()
+        const email = paciente.body.usuario.email as string
+        const sesion = await login(email)
+        const tokenPaciente = sesion.body.token as string
+
+        const turno = await crearTurno(tokenPaciente, {
+            pacienteId: paciente.body.id,
+            profesionalId: profesional.body.id,
+            agendaId: agenda.body.id,
+            fecha: proximoDia('LUNES'),
+        })
+        expect(turno.status).toBe(201)
+
+        const eliminacion = await request(app)
+            .delete(`/api/pacientes/${paciente.body.id}`)
+            .set('Authorization', authorization(admin.token))
+        expect(eliminacion.status).toBe(409)
+
+        const desactivacion = await request(app)
+            .patch(`/api/pacientes/${paciente.body.id}/desactivar`)
+            .set('Authorization', authorization(admin.token))
+        expect(desactivacion.status).toBe(200)
+        expect(desactivacion.body.usuario.activo).toBe(false)
+
+        expect((await login(email)).status).toBe(403)
+
+        const perfil = await request(app)
+            .get('/api/pacientes/me')
+            .set('Authorization', authorization(tokenPaciente))
+        expect(perfil.status).toBe(401)
+
+        // El historial se conserva
+        const turnos = await request(app)
+            .get('/api/turnos')
+            .set('Authorization', authorization(admin.token))
+        expect(turnos.status).toBe(200)
+        expect(turnos.body.map((t: { id: number }) => t.id)).toContain(
+            turno.body.id,
+        )
+
+        const reactivacion = await request(app)
+            .patch(`/api/pacientes/${paciente.body.id}/reactivar`)
+            .set('Authorization', authorization(admin.token))
+        expect(reactivacion.status).toBe(200)
+        expect(reactivacion.body.usuario.activo).toBe(true)
+
+        expect((await login(email)).status).toBe(200)
     })
 })
