@@ -5,10 +5,12 @@ on:
         branches:
             - dev
             - main
+            - desarrollo/entrega-final
     pull_request:
         branches:
             - dev
             - main
+            - desarrollo/entrega-final
 
 permissions:
     contents: read
