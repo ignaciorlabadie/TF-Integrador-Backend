@@ -18,6 +18,9 @@ export const MENSAJES = {
     EMAIL_VERIFICADO:
         'Email verificado correctamente. Ya podés iniciar sesión.',
     CUENTA_INACTIVA: 'La cuenta está desactivada o ya no existe',
+    PASSWORD_ACTUAL_REQUERIDA:
+        'Para cambiar tu email o tu contraseña tenés que ingresar tu contraseña actual',
+    PASSWORD_ACTUAL_INCORRECTA: 'La contraseña actual es incorrecta',
 
     // Profesionales
     PROFESIONAL_NO_ENCONTRADO: 'Profesional no encontrado',

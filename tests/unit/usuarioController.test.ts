@@ -415,7 +415,7 @@ describe('usuarioController', () => {
         vi.mocked(usuarioService.actualizar).mockResolvedValue(usuario as never)
 
         const { req, res, next } = crearMocks(
-            { password: '12345678' },
+            { password: '12345678', passwordActual: 'clave-actual' },
             { id: '1' },
             { id: 1, email: 'usuario@example.com', rol: 'PACIENTE' },
         )
@@ -423,6 +423,50 @@ describe('usuarioController', () => {
         await usuarioController.actualizar(req, res, next)
 
         expect(usuarioService.actualizar).toHaveBeenCalledWith(1, {
+            email: undefined,
+            activo: undefined,
+            password: '12345678',
+            passwordActual: 'clave-actual',
+        })
+        expect(res.status).toHaveBeenCalledWith(200)
+    })
+
+    it.each([
+        ['la contraseña', { password: '12345678' }],
+        ['el email', { email: 'nuevo@example.com' }],
+    ])(
+        'debe exigir la contraseña actual para cambiar %s propio',
+        async (_campo, body) => {
+            const { req, res, next } = crearMocks(
+                body,
+                { id: '1' },
+                { id: 1, email: 'usuario@example.com', rol: 'ADMIN' },
+            )
+
+            await usuarioController.actualizar(req, res, next)
+
+            expect(next).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    statusCode: 400,
+                    message: MENSAJES.PASSWORD_ACTUAL_REQUERIDA,
+                }),
+            )
+            expect(usuarioService.actualizar).not.toHaveBeenCalled()
+        },
+    )
+
+    it('no debe pedir ni reenviar la contraseña actual cuando un admin edita otra cuenta', async () => {
+        vi.mocked(usuarioService.actualizar).mockResolvedValue({} as never)
+
+        const { req, res, next } = crearMocks(
+            { password: '12345678', passwordActual: 'ignorada' },
+            { id: '2' },
+            { id: 1, email: 'admin@example.com', rol: 'ADMIN' },
+        )
+
+        await usuarioController.actualizar(req, res, next)
+
+        expect(usuarioService.actualizar).toHaveBeenCalledWith(2, {
             email: undefined,
             activo: undefined,
             password: '12345678',

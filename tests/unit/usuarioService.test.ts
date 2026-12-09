@@ -14,6 +14,7 @@ vi.mock('../../src/models/Usuario.js', () => ({
 vi.mock('bcryptjs', () => ({
     default: {
         hash: vi.fn(),
+        compare: vi.fn(),
     },
 }))
 
@@ -27,6 +28,7 @@ import bcrypt from 'bcryptjs'
 import { enviarEmailBienvenida } from '../../src/services/emailService.js'
 import { usuarioService } from '../../src/services/usuarioService.js'
 import { hashearToken } from '../../src/utils/tokens.js'
+import { MENSAJES } from '../../src/errors/mensajes.js'
 
 const CAMPOS_VERIFICACION = {
     emailVerificado: false,
@@ -394,6 +396,59 @@ describe('usuarioService', () => {
         expect(bcrypt.hash).toHaveBeenCalledWith('12345678', 10)
         expect(usuario.password).toBe('hash-nuevo')
         expect(usuario.save).toHaveBeenCalled()
+    })
+
+    it('debe actualizar si la contraseña actual es correcta', async () => {
+        const usuario = {
+            id: 1,
+            email: 'usuario@example.com',
+            password: 'hash-viejo',
+            activo: true,
+            save: vi.fn(),
+        }
+
+        vi.mocked(Usuario.findByPk)
+            .mockResolvedValueOnce(usuario as never)
+            .mockResolvedValueOnce(usuario as never)
+        vi.mocked(bcrypt.compare).mockResolvedValue(true as never)
+        vi.mocked(bcrypt.hash).mockResolvedValue('hash-nuevo' as never)
+
+        await usuarioService.actualizar(1, {
+            password: '12345678',
+            passwordActual: 'clave-actual',
+        })
+
+        expect(bcrypt.compare).toHaveBeenCalledWith(
+            'clave-actual',
+            'hash-viejo',
+        )
+        expect(usuario.password).toBe('hash-nuevo')
+        expect(usuario.save).toHaveBeenCalled()
+    })
+
+    it('debe rechazar con 400 si la contraseña actual es incorrecta', async () => {
+        const usuario = {
+            id: 1,
+            email: 'usuario@example.com',
+            password: 'hash-viejo',
+            activo: true,
+            save: vi.fn(),
+        }
+
+        vi.mocked(Usuario.findByPk).mockResolvedValueOnce(usuario as never)
+        vi.mocked(bcrypt.compare).mockResolvedValue(false as never)
+
+        await expect(
+            usuarioService.actualizar(1, {
+                email: 'nuevo@example.com',
+                passwordActual: 'equivocada',
+            }),
+        ).rejects.toMatchObject({
+            statusCode: 400,
+            message: MENSAJES.PASSWORD_ACTUAL_INCORRECTA,
+        })
+        expect(usuario.save).not.toHaveBeenCalled()
+        expect(usuario.email).toBe('usuario@example.com')
     })
 
     it('debe rechazar la actualización si el usuario no existe', async () => {

@@ -1224,6 +1224,13 @@ const options = {
                                 'Nueva contraseña de 8 a 72 caracteres.',
                             example: 'NuevaPassword123',
                         },
+                        passwordActual: {
+                            type: 'string',
+                            format: 'password',
+                            description:
+                                'Contraseña actual. Obligatoria cuando el usuario cambia su propio email o contraseña; un ADMIN que edita otra cuenta no la envía.',
+                            example: 'Password123',
+                        },
                         activo: {
                             type: 'boolean',
                             description: 'Solo un ADMIN puede modificarlo.',

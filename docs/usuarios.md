@@ -213,20 +213,27 @@ Actualiza el email, la contraseña o el estado de una cuenta.
 
 > Solo un `ADMIN` puede modificar el campo `activo`. Un usuario común puede
 > cambiar su email y su contraseña, pero no activarse o desactivarse.
+>
+> Para cambiar el email o la contraseña de **la propia cuenta** (cualquier rol,
+> incluido `ADMIN`) hay que enviar `passwordActual`. Así, un token robado no
+> alcanza para apropiarse de la cuenta. Un `ADMIN` que edita otra cuenta no
+> la necesita.
 
 ### Body
 
 Se debe enviar al menos uno de los campos:
 
-| Campo      | Tipo    | Obligatorio | Descripción                           |
-| ---------- | ------- | ----------- | ------------------------------------- |
-| `email`    | string  | No          | Nuevo email único                     |
-| `password` | string  | No          | Nueva contraseña de 8 a 72 caracteres |
-| `activo`   | boolean | No          | Solo `ADMIN`                          |
+| Campo            | Tipo    | Obligatorio                        | Descripción                           |
+| ---------------- | ------- | ---------------------------------- | ------------------------------------- |
+| `email`          | string  | No                                 | Nuevo email único                     |
+| `password`       | string  | No                                 | Nueva contraseña de 8 a 72 caracteres |
+| `activo`         | boolean | No                                 | Solo `ADMIN`                          |
+| `passwordActual` | string  | Si cambia email o password propios | Contraseña actual de la cuenta        |
 
 ```json
 {
-    "password": "NuevaPassword123"
+    "password": "NuevaPassword123",
+    "passwordActual": "Password123"
 }
 ```
 
@@ -247,13 +254,15 @@ Devuelve la cuenta actualizada con los atributos públicos:
 
 ### Errores
 
-| Código | Mensaje                                       | Causa                                                                          |
-| ------ | --------------------------------------------- | ------------------------------------------------------------------------------ |
-| `400`  | `Datos de actualización inválidos`            | No se envió ningún campo o alguno es inválido                                  |
-| `401`  | `Token de autorización requerido`             | Falta el token                                                                 |
-| `403`  | `No tenés permisos para realizar esta acción` | No es `ADMIN` ni el propio usuario, o intenta cambiar `activo` sin ser `ADMIN` |
-| `404`  | `Usuario no encontrado`                       | No existe una cuenta con ese ID                                                |
-| `409`  | `El email ya está registrado`                 | El nuevo email pertenece a otra cuenta                                         |
+| Código | Mensaje                                                                         | Causa                                                                          |
+| ------ | ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `400`  | `Datos de actualización inválidos`                                              | No se envió ningún campo o alguno es inválido                                  |
+| `400`  | `Para cambiar tu email o tu contraseña tenés que ingresar tu contraseña actual` | Cambia sus propias credenciales sin `passwordActual`                           |
+| `400`  | `La contraseña actual es incorrecta`                                            | `passwordActual` no coincide                                                   |
+| `401`  | `Token de autorización requerido`                                               | Falta el token                                                                 |
+| `403`  | `No tenés permisos para realizar esta acción`                                   | No es `ADMIN` ni el propio usuario, o intenta cambiar `activo` sin ser `ADMIN` |
+| `404`  | `Usuario no encontrado`                                                         | No existe una cuenta con ese ID                                                |
+| `409`  | `El email ya está registrado`                                                   | El nuevo email pertenece a otra cuenta                                         |
 
 ---
 

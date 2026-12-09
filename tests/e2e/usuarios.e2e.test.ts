@@ -68,3 +68,40 @@ describe('sesión de una cuenta desactivada', () => {
         expect(despues.status).toBe(401)
     })
 })
+
+describe('PUT /api/usuarios/:id (contraseña actual)', () => {
+    it('exige la contraseña actual para cambiar la contraseña propia', async () => {
+        await crearPaciente({ email: 'paciente.clave@tfi.local.com' })
+
+        const sesion = await login('paciente.clave@tfi.local.com')
+        const token = sesion.body.token as string
+        const usuarioId = sesion.body.usuario.id as number
+
+        const sinActual = await request(app)
+            .put(`/api/usuarios/${usuarioId}`)
+            .set('Authorization', authorization(token))
+            .send({ password: 'NuevaPassword123' })
+        expect(sinActual.status).toBe(400)
+
+        const actualIncorrecta = await request(app)
+            .put(`/api/usuarios/${usuarioId}`)
+            .set('Authorization', authorization(token))
+            .send({ password: 'NuevaPassword123', passwordActual: 'Otra12345' })
+        expect(actualIncorrecta.status).toBe(400)
+
+        const correcta = await request(app)
+            .put(`/api/usuarios/${usuarioId}`)
+            .set('Authorization', authorization(token))
+            .send({
+                password: 'NuevaPassword123',
+                passwordActual: 'Password123',
+            })
+        expect(correcta.status).toBe(200)
+
+        const nuevoLogin = await login(
+            'paciente.clave@tfi.local.com',
+            'NuevaPassword123',
+        )
+        expect(nuevoLogin.status).toBe(200)
+    })
+})

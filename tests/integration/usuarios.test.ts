@@ -322,13 +322,78 @@ describe('PUT /api/usuarios/:id', () => {
         }
 
         vi.mocked(usuarioModel.findByPk).mockResolvedValue(usuario as never)
+        vi.mocked(bcrypt.compare).mockResolvedValue(true as never)
 
         const respuesta = await request(app)
             .put('/api/usuarios/1')
             .set('Authorization', `Bearer ${tokenPara(1, 'PACIENTE')}`)
+            .send({
+                password: 'nueva-clave-123',
+                passwordActual: 'Password123',
+            })
+
+        expect(respuesta.status).toBe(200)
+        expect(bcrypt.compare).toHaveBeenCalledWith('Password123', 'hash-viejo')
+        expect(usuario.save).toHaveBeenCalled()
+    })
+
+    it('debe responder 400 si el propio usuario no envía la contraseña actual', async () => {
+        const respuesta = await request(app)
+            .put('/api/usuarios/1')
+            .set('Authorization', `Bearer ${tokenPara(1, 'PACIENTE')}`)
+            .send({ email: 'nuevo@test.com' })
+
+        expect(respuesta.status).toBe(400)
+        expect(respuesta.body).toEqual({
+            mensaje: MENSAJES.PASSWORD_ACTUAL_REQUERIDA,
+        })
+        expect(usuarioModel.findByPk).not.toHaveBeenCalled()
+    })
+
+    it('debe responder 400 si la contraseña actual es incorrecta', async () => {
+        const usuario = {
+            id: 1,
+            email: 'paciente@test.com',
+            password: 'hash-viejo',
+            rol: 'PACIENTE',
+            activo: true,
+            save: vi.fn(),
+        }
+
+        vi.mocked(usuarioModel.findByPk).mockResolvedValue(usuario as never)
+        vi.mocked(bcrypt.compare).mockResolvedValue(false as never)
+
+        const respuesta = await request(app)
+            .put('/api/usuarios/1')
+            .set('Authorization', `Bearer ${tokenPara(1, 'PACIENTE')}`)
+            .send({ password: 'nueva-clave-123', passwordActual: 'equivocada' })
+
+        expect(respuesta.status).toBe(400)
+        expect(respuesta.body).toEqual({
+            mensaje: MENSAJES.PASSWORD_ACTUAL_INCORRECTA,
+        })
+        expect(usuario.save).not.toHaveBeenCalled()
+    })
+
+    it('no debe pedir la contraseña actual a un admin que edita otra cuenta', async () => {
+        const usuario = {
+            id: 2,
+            email: 'otro@test.com',
+            password: 'hash-viejo',
+            rol: 'PACIENTE',
+            activo: true,
+            save: vi.fn(),
+        }
+
+        vi.mocked(usuarioModel.findByPk).mockResolvedValue(usuario as never)
+
+        const respuesta = await request(app)
+            .put('/api/usuarios/2')
+            .set('Authorization', `Bearer ${tokenPara(99, 'ADMIN')}`)
             .send({ password: 'nueva-clave-123' })
 
         expect(respuesta.status).toBe(200)
+        expect(bcrypt.compare).not.toHaveBeenCalled()
         expect(usuario.save).toHaveBeenCalled()
     })
 
@@ -486,6 +551,7 @@ describe('PUT /api/usuarios/:id (validaciones)', () => {
             activo: true,
             save: vi.fn(),
         } as never)
+        vi.mocked(bcrypt.compare).mockResolvedValue(true as never)
         vi.mocked(usuarioModel.findOne).mockResolvedValue({
             id: 2,
             email: 'otro@test.com',
@@ -494,7 +560,7 @@ describe('PUT /api/usuarios/:id (validaciones)', () => {
         const respuesta = await request(app)
             .put('/api/usuarios/1')
             .set('Authorization', `Bearer ${tokenPara(1, 'PACIENTE')}`)
-            .send({ email: 'otro@test.com' })
+            .send({ email: 'otro@test.com', passwordActual: 'Password123' })
 
         expect(respuesta.status).toBe(409)
     })
