@@ -149,6 +149,30 @@ export class PacienteController {
         }
     }
 
+    async desactivar(req: Request, res: Response, next: NextFunction) {
+        try {
+            const id = validarId(req.params.id)
+
+            const paciente = await pacienteService.desactivar(id)
+
+            return res.status(200).json(paciente)
+        } catch (error) {
+            return next(error)
+        }
+    }
+
+    async reactivar(req: Request, res: Response, next: NextFunction) {
+        try {
+            const id = validarId(req.params.id)
+
+            const paciente = await pacienteService.reactivar(id)
+
+            return res.status(200).json(paciente)
+        } catch (error) {
+            return next(error)
+        }
+    }
+
     async eliminar(req: Request, res: Response, next: NextFunction) {
         try {
             const id = validarId(req.params.id)

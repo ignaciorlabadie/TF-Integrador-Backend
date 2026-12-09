@@ -46,6 +46,8 @@ export const MENSAJES = {
         'Solo se pueden cancelar turnos pendientes o confirmados',
     TURNO_ESTADO_INVALIDO: 'El estado del turno no es válido',
     PACIENTE_NO_ENCONTRADO: 'Paciente no encontrado',
+    PACIENTE_CON_HISTORIAL:
+        'No se puede eliminar el paciente porque tiene turnos o estudios asociados. Podés desactivarlo en su lugar',
     PERFIL_PACIENTE_REQUERIDO:
         'La cuenta no tiene un perfil de paciente asociado',
 

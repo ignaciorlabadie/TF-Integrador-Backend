@@ -9,6 +9,8 @@ vi.mock('../../src/services/pacienteService.js', () => ({
         crear: vi.fn(),
         actualizar: vi.fn(),
         eliminar: vi.fn(),
+        desactivar: vi.fn(),
+        reactivar: vi.fn(),
     },
 }))
 
@@ -491,3 +493,34 @@ describe('pacienteController.eliminar', () => {
         )
     })
 })
+
+describe.each(['desactivar', 'reactivar'] as const)(
+    'pacienteController.%s',
+    (accion) => {
+        it('debe responder 400 ante un ID inválido', async () => {
+            const { req, res, next } = crearMocks({}, { id: 'abc' })
+
+            await pacienteController[accion](req, res, next)
+
+            expect(next).toHaveBeenCalledWith(
+                expect.objectContaining({ statusCode: 400 }),
+            )
+            expect(pacienteService[accion]).not.toHaveBeenCalled()
+        })
+
+        it('debe responder 200 con el paciente', async () => {
+            const paciente = { id: 3, usuario: { id: 10 } }
+            vi.mocked(pacienteService[accion]).mockResolvedValue(
+                paciente as never,
+            )
+
+            const { req, res, next } = crearMocks({}, { id: '3' })
+
+            await pacienteController[accion](req, res, next)
+
+            expect(pacienteService[accion]).toHaveBeenCalledWith(3)
+            expect(res.status).toHaveBeenCalledWith(200)
+            expect(res.json).toHaveBeenCalledWith(paciente)
+        })
+    },
+)

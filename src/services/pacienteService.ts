@@ -197,6 +197,34 @@ export class PacienteService {
         })
     }
 
+    /**
+     * Baja lógica: desactiva la cuenta del paciente y conserva su historial
+     * (turnos, estudios). Es la alternativa a eliminar cuando hay historial.
+     */
+    async desactivar(id: number) {
+        const paciente = await Paciente.findByPk(id)
+
+        if (!paciente) {
+            throw new AppError(404, MENSAJES.PACIENTE_NO_ENCONTRADO)
+        }
+
+        await usuarioService.desactivar(paciente.usuarioId)
+
+        return this.buscarPorId(id)
+    }
+
+    async reactivar(id: number) {
+        const paciente = await Paciente.findByPk(id)
+
+        if (!paciente) {
+            throw new AppError(404, MENSAJES.PACIENTE_NO_ENCONTRADO)
+        }
+
+        await usuarioService.reactivar(paciente.usuarioId)
+
+        return this.buscarPorId(id)
+    }
+
     async eliminar(id: number) {
         const paciente = await Paciente.findByPk(id)
 
@@ -210,10 +238,7 @@ export class PacienteService {
         ])
 
         if (cantidadTurnos > 0 || cantidadEstudios > 0) {
-            throw new AppError(
-                409,
-                'No se puede eliminar el paciente porque tiene turnos o estudios asociados',
-            )
+            throw new AppError(409, MENSAJES.PACIENTE_CON_HISTORIAL)
         }
 
         const usuarioId = paciente.usuarioId

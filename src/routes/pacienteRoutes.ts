@@ -230,6 +230,97 @@ router.put(
 
 /**
  * @openapi
+ * /pacientes/{id}/desactivar:
+ *   patch:
+ *     tags:
+ *       - Pacientes
+ *     summary: Desactiva un paciente (baja lógica)
+ *     description: >
+ *       Desactiva la cuenta del paciente: no puede iniciar sesión y sus tokens
+ *       dejan de servir, pero se conservan su perfil, turnos y estudios. Es la
+ *       baja para pacientes con historial, que no se pueden eliminar. Responde
+ *       409 si ya estaba desactivado.
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - name: id
+ *         in: path
+ *         required: true
+ *         description: ID numérico del paciente.
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *     responses:
+ *       '200':
+ *         description: Paciente con su cuenta actualizada.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Paciente'
+ *       '400':
+ *         $ref: '#/components/responses/DatosInvalidos'
+ *       '401':
+ *         $ref: '#/components/responses/NoAutenticado'
+ *       '403':
+ *         $ref: '#/components/responses/SinPermisos'
+ *       '404':
+ *         $ref: '#/components/responses/NoEncontrado'
+ *       '409':
+ *         $ref: '#/components/responses/Conflicto'
+ */
+router.patch(
+    '/:id/desactivar',
+    verificarToken,
+    verificarRol('ADMIN'),
+    pacienteController.desactivar,
+)
+
+/**
+ * @openapi
+ * /pacientes/{id}/reactivar:
+ *   patch:
+ *     tags:
+ *       - Pacientes
+ *     summary: Reactiva un paciente desactivado
+ *     description: >
+ *       Vuelve a activar la cuenta del paciente. Responde 409 si ya estaba activo.
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - name: id
+ *         in: path
+ *         required: true
+ *         description: ID numérico del paciente.
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *     responses:
+ *       '200':
+ *         description: Paciente con su cuenta actualizada.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Paciente'
+ *       '400':
+ *         $ref: '#/components/responses/DatosInvalidos'
+ *       '401':
+ *         $ref: '#/components/responses/NoAutenticado'
+ *       '403':
+ *         $ref: '#/components/responses/SinPermisos'
+ *       '404':
+ *         $ref: '#/components/responses/NoEncontrado'
+ *       '409':
+ *         $ref: '#/components/responses/Conflicto'
+ */
+router.patch(
+    '/:id/reactivar',
+    verificarToken,
+    verificarRol('ADMIN'),
+    pacienteController.reactivar,
+)
+
+/**
+ * @openapi
  * /pacientes/{id}:
  *   delete:
  *     tags:
@@ -237,7 +328,8 @@ router.put(
  *     summary: Elimina un paciente y su cuenta
  *     description: >
  *       No se permite eliminar un paciente con turnos o estudios asociados;
- *       en ese caso responde 409.
+ *       en ese caso responde 409 y se lo puede desactivar en su lugar
+ *       (PATCH /pacientes/{id}/desactivar).
  *     security:
  *       - bearerAuth: []
  *     parameters:
