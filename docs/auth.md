@@ -12,6 +12,19 @@ Endpoints montados bajo `/api/auth`.
 | `POST` | `/api/auth/reset-password`  | Público     | Establece una nueva contraseña con el token |
 | `POST` | `/api/auth/verificar-email` | Público     | Confirma el email de una cuenta nueva       |
 
+## Rutas protegidas
+
+Las rutas autenticadas esperan el header `Authorization: Bearer <token>`.
+El middleware `verificarToken` valida la firma y la expiración del JWT y,
+además, confirma en la base que la cuenta siga existiendo y activa. Así, si un
+`ADMIN` desactiva una cuenta, sus tokens ya emitidos dejan de servir en la
+siguiente request, sin esperar a que venzan.
+
+| Código | Mensaje                                                         | Causa                                              |
+| ------ | --------------------------------------------------------------- | -------------------------------------------------- |
+| `401`  | `Token de autorización requerido` / `Token inválido o expirado` | Falta el token o no es válido                      |
+| `401`  | `La cuenta está desactivada o ya no existe`                     | La cuenta se desactivó o eliminó después del login |
+
 ---
 
 ## POST /api/auth/login
@@ -82,10 +95,10 @@ Devuelve el perfil público del usuario autenticado (sin datos sensibles).
 
 ### Errores
 
-| Código | Mensaje                                                         | Causa                             |
-| ------ | --------------------------------------------------------------- | --------------------------------- |
-| `401`  | `Token de autorización requerido` / `Token inválido o expirado` | Falta el token o no es válido     |
-| `404`  | `Usuario no encontrado`                                         | El usuario del token ya no existe |
+| Código | Mensaje                                                         | Causa                                 |
+| ------ | --------------------------------------------------------------- | ------------------------------------- |
+| `401`  | `Token de autorización requerido` / `Token inválido o expirado` | Falta el token o no es válido         |
+| `401`  | `La cuenta está desactivada o ya no existe`                     | La cuenta del token ya no está activa |
 
 ---
 

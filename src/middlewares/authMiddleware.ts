@@ -1,7 +1,9 @@
 import type { Request, Response, NextFunction } from 'express'
 import jwt from 'jsonwebtoken'
 
+import { Usuario } from '../models/index.js'
 import { AppError } from '../errors/AppError.js'
+import { MENSAJES } from '../errors/mensajes.js'
 import { ROLES, type Rol } from '../types/Rol.js'
 
 interface DatosToken {
@@ -16,11 +18,7 @@ declare module 'express-serve-static-core' {
     }
 }
 
-export function verificarToken(
-    req: Request,
-    res: Response,
-    next: NextFunction,
-) {
+function leerDatosToken(req: Request): DatosToken {
     const authorization = req.headers.authorization
 
     if (!authorization || !authorization.startsWith('Bearer ')) {
@@ -51,13 +49,11 @@ export function verificarToken(
             throw new AppError(401, 'Token de autenticación inválido')
         }
 
-        req.usuario = {
+        return {
             id: datos.id,
             email: datos.email,
             rol: datos.rol as DatosToken['rol'],
         }
-
-        return next()
     } catch (error) {
         if (error instanceof AppError) {
             throw error
@@ -65,4 +61,26 @@ export function verificarToken(
 
         throw new AppError(401, 'Token inválido o expirado')
     }
+}
+
+export async function verificarToken(
+    req: Request,
+    res: Response,
+    next: NextFunction,
+) {
+    const datos = leerDatosToken(req)
+
+    // El JWT sigue siendo válido aunque la cuenta se haya desactivado o
+    // eliminado después del login: se confirma contra la base en cada request.
+    const cuentaActiva = await Usuario.count({
+        where: { id: datos.id, activo: true },
+    })
+
+    if (!cuentaActiva) {
+        throw new AppError(401, MENSAJES.CUENTA_INACTIVA)
+    }
+
+    req.usuario = datos
+
+    return next()
 }

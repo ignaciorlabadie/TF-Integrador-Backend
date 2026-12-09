@@ -32,6 +32,7 @@ import {
     asignacionEspacioModel,
     pagoProfesionalModel,
     profesionalModel,
+    simularCuentaActiva,
 } from '../helpers/mocksModelos.js'
 import { calculoPagoProfesionalService } from '../../src/services/calculoPagoProfesionalService.js'
 import { tarifaProfesionalService } from '../../src/services/tarifaProfesionalService.js'
@@ -104,6 +105,7 @@ const datosCreacion = {
 
 beforeEach(() => {
     vi.resetAllMocks()
+    simularCuentaActiva()
     vi.stubEnv('JWT_SECRET', JWT_SECRET)
     vi.mocked(bcrypt.hash).mockResolvedValue('hash-de-prueba' as never)
     vi.mocked(asignacionEspacioModel.findAll).mockResolvedValue([] as never)

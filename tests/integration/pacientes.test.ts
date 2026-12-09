@@ -42,6 +42,7 @@ import {
     transactionMock,
     turnoModel,
     usuarioModel,
+    simularCuentaActiva,
 } from '../helpers/mocksModelos.js'
 import { enviarEmailBienvenida } from '../../src/services/emailService.js'
 import app from '../../src/app.js'
@@ -85,6 +86,7 @@ const datosPaciente = {
 
 beforeEach(() => {
     vi.resetAllMocks()
+    simularCuentaActiva()
     vi.stubEnv('JWT_SECRET', 'secreto-de-prueba')
     vi.mocked(bcrypt.hash).mockResolvedValue('hash-de-prueba' as never)
     vi.mocked(enviarEmailBienvenida).mockResolvedValue(undefined)

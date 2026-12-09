@@ -33,7 +33,11 @@ import {
     subirArchivoEstudio,
     crearUrlFirmada,
 } from '../../src/services/storageService.js'
-import { estudioModel, pacienteModel } from '../helpers/mocksModelos.js'
+import {
+    estudioModel,
+    pacienteModel,
+    simularCuentaActiva,
+} from '../helpers/mocksModelos.js'
 import app from '../../src/app.js'
 
 const JWT_SECRET = 'secreto-de-prueba'
@@ -69,6 +73,7 @@ const estudioExistente = {
 
 beforeEach(() => {
     vi.clearAllMocks()
+    simularCuentaActiva()
     vi.stubEnv('JWT_SECRET', JWT_SECRET)
 })
 

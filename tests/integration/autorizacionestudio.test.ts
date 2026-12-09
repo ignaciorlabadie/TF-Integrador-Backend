@@ -34,6 +34,7 @@ import {
     estudioModel,
     pacienteModel,
     profesionalModel,
+    simularCuentaActiva,
 } from '../helpers/mocksModelos.js'
 import app from '../../src/app.js'
 
@@ -54,6 +55,7 @@ function auth(rol: Rol) {
 
 beforeEach(() => {
     vi.resetAllMocks()
+    simularCuentaActiva()
     vi.stubEnv('JWT_SECRET', JWT_SECRET)
 })
 
