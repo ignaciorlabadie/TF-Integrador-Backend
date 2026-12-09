@@ -25,7 +25,7 @@ vi.mock('../../src/services/emailService.js', () => ({
     enviarEmailRecuperacion: vi.fn(),
 }))
 
-import { usuarioModel } from '../helpers/mocksModelos.js'
+import { usuarioModel, simularCuentaActiva } from '../helpers/mocksModelos.js'
 import { enviarEmailRecuperacion } from '../../src/services/emailService.js'
 import { hashearToken } from '../../src/utils/tokens.js'
 import { MENSAJES } from '../../src/errors/mensajes.js'
@@ -42,6 +42,7 @@ function tokenPara(id: number, rol: 'PACIENTE' | 'PROFESIONAL' | 'ADMIN') {
 
 beforeEach(() => {
     vi.resetAllMocks()
+    simularCuentaActiva()
     vi.stubEnv('JWT_SECRET', JWT_SECRET)
     vi.stubEnv('FRONTEND_URL', 'https://turnos.example.com')
     vi.stubEnv('RESET_TOKEN_TTL_MINUTES', '30')

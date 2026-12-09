@@ -17,6 +17,7 @@ export const MENSAJES = {
         'El enlace de verificación es inválido o expiró',
     EMAIL_VERIFICADO:
         'Email verificado correctamente. Ya podés iniciar sesión.',
+    CUENTA_INACTIVA: 'La cuenta está desactivada o ya no existe',
 
     // Profesionales
     PROFESIONAL_NO_ENCONTRADO: 'Profesional no encontrado',

@@ -46,6 +46,7 @@ import {
     transactionMock,
     turnoModel,
     usuarioModel,
+    simularCuentaActiva,
 } from '../helpers/mocksModelos.js'
 
 const JWT_SECRET = 'secreto-de-prueba'
@@ -120,6 +121,7 @@ const includeProfesionalPublico = expect.arrayContaining([
 
 beforeEach(() => {
     vi.resetAllMocks()
+    simularCuentaActiva()
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date(2027, 9, 20, 9, 0))
     vi.stubEnv('JWT_SECRET', JWT_SECRET)

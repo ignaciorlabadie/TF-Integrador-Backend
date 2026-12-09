@@ -29,7 +29,11 @@ vi.mock('bcryptjs', () => ({
 }))
 
 import bcrypt from 'bcryptjs'
-import { profesionalModel, usuarioModel } from '../helpers/mocksModelos.js'
+import {
+    profesionalModel,
+    usuarioModel,
+    simularCuentaActiva,
+} from '../helpers/mocksModelos.js'
 import app from '../../src/app.js'
 
 const JWT_SECRET = 'secreto-de-prueba'
@@ -59,6 +63,7 @@ const perfil = {
 
 beforeEach(() => {
     vi.resetAllMocks()
+    simularCuentaActiva()
     vi.stubEnv('JWT_SECRET', JWT_SECRET)
     vi.mocked(bcrypt.hash).mockResolvedValue('hash-de-prueba' as never)
 })

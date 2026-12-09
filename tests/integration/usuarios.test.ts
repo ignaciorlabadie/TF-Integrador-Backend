@@ -36,8 +36,9 @@ vi.mock('../../src/services/emailService.js', () => ({
 }))
 
 import bcrypt from 'bcryptjs'
-import { usuarioModel } from '../helpers/mocksModelos.js'
+import { usuarioModel, simularCuentaActiva } from '../helpers/mocksModelos.js'
 import { enviarEmailBienvenida } from '../../src/services/emailService.js'
+import { MENSAJES } from '../../src/errors/mensajes.js'
 import app from '../../src/app.js'
 
 const JWT_SECRET = 'secreto-de-prueba'
@@ -51,6 +52,7 @@ function tokenPara(id: number, rol: 'PACIENTE' | 'PROFESIONAL' | 'ADMIN') {
 
 beforeEach(() => {
     vi.resetAllMocks()
+    simularCuentaActiva()
     vi.stubEnv('JWT_SECRET', JWT_SECRET)
     vi.mocked(bcrypt.hash).mockResolvedValue('hash-de-prueba' as never)
     vi.mocked(enviarEmailBienvenida).mockResolvedValue(undefined)
@@ -210,6 +212,18 @@ describe('GET /usuarios', () => {
             .set('Authorization', `Bearer ${tokenPara(1, 'PACIENTE')}`)
 
         expect(respuesta.status).toBe(403)
+    })
+
+    it('debe responder 401 si la cuenta del token fue desactivada', async () => {
+        vi.mocked(usuarioModel.count).mockResolvedValue(0)
+
+        const respuesta = await request(app)
+            .get('/api/usuarios')
+            .set('Authorization', `Bearer ${tokenPara(99, 'ADMIN')}`)
+
+        expect(respuesta.status).toBe(401)
+        expect(respuesta.body).toEqual({ mensaje: MENSAJES.CUENTA_INACTIVA })
+        expect(usuarioModel.findAll).not.toHaveBeenCalled()
     })
 
     it('debe listar usuarios a un administrador', async () => {

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 
 import app from '../../src/app.js'
 import { usarBase } from './helpers/db.js'
-import { authorization, crearPaciente } from './helpers/fixtures.js'
+import { authorization, crearPaciente, login } from './helpers/fixtures.js'
 
 const base = usarBase()
 
@@ -36,5 +36,35 @@ describe('GET /api/usuarios?busqueda=', () => {
         expect(activos).toHaveLength(2)
 
         expect(await buscar('inactivo')).toEqual([])
+    })
+})
+
+describe('sesión de una cuenta desactivada', () => {
+    it('rechaza con 401 el token emitido antes de desactivar la cuenta', async () => {
+        const registro = await crearPaciente({
+            email: 'paciente.desactivado@tfi.local.com',
+        })
+        expect(registro.status).toBe(201)
+
+        const sesion = await login('paciente.desactivado@tfi.local.com')
+        expect(sesion.status).toBe(200)
+
+        const token = sesion.body.token as string
+        const usuarioId = sesion.body.usuario.id as number
+
+        const antes = await request(app)
+            .get('/api/pacientes/me')
+            .set('Authorization', authorization(token))
+        expect(antes.status).toBe(200)
+
+        const desactivacion = await request(app)
+            .patch(`/api/usuarios/${usuarioId}/desactivar`)
+            .set('Authorization', authorization(base.admin().token))
+        expect(desactivacion.status).toBe(200)
+
+        const despues = await request(app)
+            .get('/api/pacientes/me')
+            .set('Authorization', authorization(token))
+        expect(despues.status).toBe(401)
     })
 })

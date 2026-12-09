@@ -32,6 +32,7 @@ import {
     agendaModel,
     profesionalModel,
     turnoModel,
+    simularCuentaActiva,
 } from '../helpers/mocksModelos.js'
 import app from '../../src/app.js'
 
@@ -81,6 +82,7 @@ const turnoFuturo = {
 
 beforeEach(() => {
     vi.resetAllMocks()
+    simularCuentaActiva()
     vi.stubEnv('JWT_SECRET', JWT_SECRET)
     vi.mocked(bcrypt.hash).mockResolvedValue('hash-de-prueba' as never)
 })
