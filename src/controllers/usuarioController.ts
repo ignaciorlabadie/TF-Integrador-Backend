@@ -127,12 +127,16 @@ export class UsuarioController {
                 throw new AppError(400, MENSAJES.PASSWORD_ACTUAL_REQUERIDA)
             }
 
-            const usuario = await usuarioService.actualizar(id, {
-                email,
-                activo,
-                password,
-                ...(cambiaCredencialesPropias ? { passwordActual } : {}),
-            })
+            const usuario = await usuarioService.actualizar(
+                id,
+                {
+                    email,
+                    activo,
+                    password,
+                    ...(cambiaCredencialesPropias ? { passwordActual } : {}),
+                },
+                req.usuario?.id,
+            )
 
             return res.status(200).json(usuario)
         } catch (error) {
@@ -144,7 +148,7 @@ export class UsuarioController {
         try {
             const id = validarId(req.params.id)
 
-            const usuario = await usuarioService.desactivar(id)
+            const usuario = await usuarioService.desactivar(id, req.usuario?.id)
 
             return res.status(200).json(usuario)
         } catch (error) {

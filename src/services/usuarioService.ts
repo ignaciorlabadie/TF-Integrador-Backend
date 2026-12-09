@@ -74,6 +74,17 @@ function nuevaVerificacionEmail() {
     }
 }
 
+/**
+ * Nadie puede desactivar su propia cuenta. Como solo un ADMIN activo puede
+ * desactivar cuentas (verificarToken rechaza las inactivas), esto también
+ * garantiza que siempre quede al menos un ADMIN activo.
+ */
+function validarNoEsAutodesactivacion(id: number, actorId?: number) {
+    if (actorId !== undefined && id === actorId) {
+        throw new AppError(409, MENSAJES.NO_PUEDE_DESACTIVARSE)
+    }
+}
+
 export class UsuarioService {
     async listar(busqueda?: string) {
         return Usuario.findAll({
@@ -169,7 +180,15 @@ export class UsuarioService {
         }
     }
 
-    async actualizar(id: number, datos: ActualizarUsuario) {
+    /**
+     * @param actorId usuario que hace el cambio (el del token), para impedir
+     *   que se desactive a sí mismo.
+     */
+    async actualizar(id: number, datos: ActualizarUsuario, actorId?: number) {
+        if (datos.activo === false) {
+            validarNoEsAutodesactivacion(id, actorId)
+        }
+
         const usuario = await Usuario.findByPk(id)
 
         if (!usuario) {
@@ -243,7 +262,9 @@ export class UsuarioService {
         })
     }
 
-    async desactivar(id: number) {
+    async desactivar(id: number, actorId?: number) {
+        validarNoEsAutodesactivacion(id, actorId)
+
         // El usuario no se elimina, cambia el campo 'activo' a false.
         const usuario = await Usuario.findByPk(id)
 

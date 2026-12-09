@@ -459,6 +459,32 @@ describe('PATCH /api/usuarios/:id/desactivar', () => {
     })
 })
 
+describe('PATCH /api/usuarios/:id/desactivar (cuenta propia)', () => {
+    it('debe impedir que un administrador se desactive a sí mismo', async () => {
+        const respuesta = await request(app)
+            .patch('/api/usuarios/99/desactivar')
+            .set('Authorization', `Bearer ${tokenPara(99, 'ADMIN')}`)
+
+        expect(respuesta.status).toBe(409)
+        expect(respuesta.body).toEqual({
+            mensaje: MENSAJES.NO_PUEDE_DESACTIVARSE,
+        })
+        expect(usuarioModel.findByPk).not.toHaveBeenCalled()
+    })
+
+    it('debe impedir que un administrador ponga activo=false en su cuenta', async () => {
+        const respuesta = await request(app)
+            .put('/api/usuarios/99')
+            .set('Authorization', `Bearer ${tokenPara(99, 'ADMIN')}`)
+            .send({ activo: false })
+
+        expect(respuesta.status).toBe(409)
+        expect(respuesta.body).toEqual({
+            mensaje: MENSAJES.NO_PUEDE_DESACTIVARSE,
+        })
+    })
+})
+
 describe('PATCH /api/usuarios/:id/reactivar', () => {
     it('debe reactivar un usuario como administrador', async () => {
         const usuario = {
