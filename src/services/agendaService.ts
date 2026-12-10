@@ -41,6 +41,7 @@ import { esNumeroEntero, patronContiene } from '../utils/busqueda.js'
 export interface ListarAgendasFiltros {
     profesionalId?: number
     activo?: boolean
+    diaSemana?: DiaSemana
     busqueda?: string
 }
 
@@ -293,7 +294,11 @@ export class AgendaService {
      * Incluye únicamente datos públicos del profesional; NUNCA datos de Usuario.
      */
     async listar(filtros: ListarAgendasFiltros = {}): Promise<Agenda[]> {
-        const where: { profesionalId?: number; activo?: boolean } = {}
+        const where: {
+            profesionalId?: number
+            activo?: boolean
+            diaSemana?: DiaSemana
+        } = {}
 
         if (filtros.profesionalId !== undefined) {
             where.profesionalId = validarEnteroPositivo(
@@ -308,6 +313,10 @@ export class AgendaService {
             }
 
             where.activo = filtros.activo
+        }
+
+        if (filtros.diaSemana !== undefined) {
+            where.diaSemana = validarDiaSemana(filtros.diaSemana)
         }
 
         const filtro = filtroBusqueda(filtros.busqueda)

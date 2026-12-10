@@ -28,6 +28,14 @@ const router = Router()
  *         description: Filtra por estado activo/inactivo.
  *         schema:
  *           type: boolean
+ *
+ *       - name: diaSemana
+ *        in: query
+ *       required: false
+ *    description: Filtra por día de la semana.
+ *    schema:
+ *      type: string
+ *      enum: [LUNES, MARTES, MIERCOLES, JUEVES, VIERNES, SABADO, DOMINGO]
  *       - name: busqueda
  *         in: query
  *         required: false
