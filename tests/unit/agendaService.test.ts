@@ -113,6 +113,27 @@ describe('agendaService.listar', () => {
         expect(agendaModel.findAll).not.toHaveBeenCalled()
     })
 
+    it('debe filtrar por diaSemana', async () => {
+        vi.mocked(agendaModel.findAll).mockResolvedValue([] as never)
+
+        await agendaService.listar({ diaSemana: 'MIERCOLES' })
+
+        expect(agendaModel.findAll).toHaveBeenCalledWith(
+            expect.objectContaining({
+                where: { diaSemana: 'MIERCOLES' },
+            }),
+        )
+    })
+
+    it('debe rechazar diaSemana inválido con 400', async () => {
+        await expect(
+            agendaService.listar({ diaSemana: 'LUNDI' as never }),
+        ).rejects.toMatchObject({
+            statusCode: 400,
+        })
+        expect(agendaModel.findAll).not.toHaveBeenCalled()
+    })
+
     it('debe buscar por coincidencia en los datos del profesional', async () => {
         vi.mocked(agendaModel.findAll).mockResolvedValue([] as never)
 

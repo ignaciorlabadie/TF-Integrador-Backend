@@ -123,6 +123,45 @@ describe('GET /api/agendas', () => {
         )
     })
 
+    it('debe aplicar el filtro diaSemana', async () => {
+        vi.mocked(agendaModel.findAll).mockResolvedValue([] as never)
+
+        const respuesta = await request(app)
+            .get('/api/agendas?diaSemana=MIERCOLES')
+            .set('Authorization', `Bearer ${tokenPara(1, 'ADMIN')}`)
+
+        expect(respuesta.status).toBe(200)
+        expect(agendaModel.findAll).toHaveBeenCalledWith(
+            expect.objectContaining({
+                where: { diaSemana: 'MIERCOLES' },
+            }),
+        )
+    })
+
+    it('debe responder 400 si diaSemana es inválido', async () => {
+        const respuesta = await request(app)
+            .get('/api/agendas?diaSemana=LUNDI')
+            .set('Authorization', `Bearer ${tokenPara(1, 'ADMIN')}`)
+
+        expect(respuesta.status).toBe(400)
+        expect(agendaModel.findAll).not.toHaveBeenCalled()
+    })
+
+    it('debe combinar diaSemana con otros filtros', async () => {
+        vi.mocked(agendaModel.findAll).mockResolvedValue([] as never)
+
+        const respuesta = await request(app)
+            .get('/api/agendas?diaSemana=LUNES&activo=true')
+            .set('Authorization', `Bearer ${tokenPara(1, 'ADMIN')}`)
+
+        expect(respuesta.status).toBe(200)
+        expect(agendaModel.findAll).toHaveBeenCalledWith(
+            expect.objectContaining({
+                where: { diaSemana: 'LUNES', activo: true },
+            }),
+        )
+    })
+
     it('debe responder 400 ante un filtro inválido', async () => {
         const respuesta = await request(app)
             .get('/api/agendas?activo=si')
