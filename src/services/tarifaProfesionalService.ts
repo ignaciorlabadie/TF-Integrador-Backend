@@ -1,4 +1,4 @@
-import { Op, type Order } from 'sequelize'
+import { Op, type Order, type WhereOptions } from 'sequelize'
 import { Profesional, TarifaProfesional } from '../models/index.js'
 import { AppError } from '../errors/AppError.js'
 import { MENSAJES } from '../errors/mensajes.js'
@@ -6,6 +6,7 @@ import { ALCANCES_TARIFA, type AlcanceTarifa } from '../types/AlcanceTarifa.js'
 import { TIPOS_ESPACIO, type TipoEspacio } from '../types/TipoEspacio.js'
 import { validarFecha } from '../utils/validacion.js'
 import { validarEnteroPositivo } from '../utils/validarId.js'
+import { esNumeroEntero, patronContiene } from '../utils/busqueda.js'
 
 export interface ListarTarifasProfesionalFiltros {
     alcance?: AlcanceTarifa
@@ -13,6 +14,7 @@ export interface ListarTarifasProfesionalFiltros {
     profesionalId?: number
     tipoEspacio?: TipoEspacio
     vigente?: boolean
+    busqueda?: string
 }
 
 export interface DatosTarifaProfesional {
@@ -66,6 +68,33 @@ function incluirProfesional() {
             ],
         },
     ]
+}
+
+/**
+ * Arma el where de búsqueda por texto: especialidad y datos del profesional,
+ * o id/profesionalId si el término es numérico.
+ */
+function filtroBusqueda(busqueda?: string): { where?: WhereOptions } {
+    if (!busqueda) {
+        return {}
+    }
+
+    const patron = { [Op.iLike]: patronContiene(busqueda) }
+    const condiciones: WhereOptions[] = [
+        { especialidad: patron },
+        { '$profesional.nombre$': patron },
+        { '$profesional.apellido$': patron },
+        { '$profesional.especialidad$': patron },
+    ]
+
+    if (esNumeroEntero(busqueda)) {
+        condiciones.push(
+            { id: Number(busqueda) },
+            { profesionalId: Number(busqueda) },
+        )
+    }
+
+    return { where: { [Op.or]: condiciones } }
 }
 
 function validarPrecioPorHora(valor: unknown): string {
@@ -330,8 +359,13 @@ export class TarifaProfesionalService {
                 : { [Op.not]: null }
         }
 
+        const filtro = filtroBusqueda(filtros.busqueda)
+        const whereFinal = (
+            filtro.where ? { [Op.and]: [where, filtro.where] } : where
+        ) as WhereOptions
+
         return TarifaProfesional.findAll({
-            where,
+            where: whereFinal,
             include: incluirProfesional(),
             order: ORDEN,
         })
