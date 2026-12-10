@@ -1,3 +1,21 @@
+/**
+ * Servicio de espacios físicos.
+ *
+ * Responsabilidades:
+ * - Consultar, crear, actualizar, desactivar/reactivar y eliminar espacios.
+ * - Validar datos de entrada (nombre, tipo, ubicación, filtros).
+ * - Obtener ocupación en un rango de fechas.
+ *
+ * Convenciones:
+ * - Los filtros se validan antes de consultar la BD.
+ * - No contiene lógica HTTP ni validación de roles (eso va en controller/middleware).
+ *
+ * Códigos de error:
+ * - 400: entrada inválida.
+ * - 404: espacio inexistente.
+ * - 409: conflicto al eliminar (p. ej. asignaciones asociadas).
+ */
+
 import { Op } from 'sequelize'
 import type { WhereOptions } from 'sequelize'
 import { Espacio, AsignacionEspacio, Profesional } from '../models/index.js'
@@ -136,6 +154,11 @@ export class EspacioService {
         return this.buscarPorId(idValidado)
     }
 
+
+    /**
+     * Lista espacios con filtros opcionales y búsqueda por texto (`nombre`, o `id` si es numérico).
+     * Ordena por `id` ascendente.
+     */
     async listar(filtros: ListarEspaciosFiltros = {}): Promise<Espacio[]> {
         const where: {
             activo?: boolean
