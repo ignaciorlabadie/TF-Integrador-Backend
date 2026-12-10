@@ -46,6 +46,7 @@ export const MENSAJES = {
     FECHA_INVALIDA: 'La fecha debe tener formato YYYY-MM-DD',
     FECHA_PASADA: 'La fecha de la asignación no puede ser pasada',
     FILTRO_ACTIVO_INVALIDO: 'El filtro activo debe ser true o false',
+    BUSQUEDA_INVALIDA: 'La búsqueda debe ser un texto de hasta 100 caracteres',
     SIN_DATOS_ACTUALIZAR: 'No hay datos para actualizar',
     DATOS_INVALIDOS: 'Datos inválidos',
 
