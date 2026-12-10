@@ -1,3 +1,4 @@
+import { Op } from 'sequelize'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import request from 'supertest'
 import jwt from 'jsonwebtoken'
@@ -103,6 +104,35 @@ describe('GET /api/espacios', () => {
     it('debe responder 400 ante un filtro inválido', async () => {
         const respuesta = await request(app)
             .get('/api/espacios?tipo=OTRO')
+            .set('Authorization', `Bearer ${tokenPara(1, 'ADMIN')}`)
+
+        expect(respuesta.status).toBe(400)
+        expect(espacioModel.findAll).not.toHaveBeenCalled()
+    })
+
+    it('debe aplicar la búsqueda por nombre', async () => {
+        vi.mocked(espacioModel.findAll).mockResolvedValue([] as never)
+
+        const respuesta = await request(app)
+            .get('/api/espacios?busqueda=sala')
+            .set('Authorization', `Bearer ${tokenPara(1, 'ADMIN')}`)
+
+        expect(respuesta.status).toBe(200)
+        expect(espacioModel.findAll).toHaveBeenCalledWith(
+            expect.objectContaining({
+                where: {
+                    [Op.and]: [
+                        {},
+                        { [Op.or]: [{ nombre: { [Op.iLike]: '%sala%' } }] },
+                    ],
+                },
+            }),
+        )
+    })
+
+    it('debe responder 400 si busqueda es demasiado larga', async () => {
+        const respuesta = await request(app)
+            .get(`/api/espacios?busqueda=${'a'.repeat(101)}`)
             .set('Authorization', `Bearer ${tokenPara(1, 'ADMIN')}`)
 
         expect(respuesta.status).toBe(400)
