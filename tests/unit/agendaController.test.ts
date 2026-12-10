@@ -134,6 +134,32 @@ describe('agendaController.listar', () => {
         expect(next).toHaveBeenCalledWith(error)
         expect(res.status).not.toHaveBeenCalled()
     })
+
+    it('debe parsear el filtro busqueda desde el query', async () => {
+        vi.mocked(agendaService.listar).mockResolvedValue([agenda] as never)
+
+        const { req, res, next } = crearMocks({}, {}, { busqueda: '  gomez ' })
+
+        await agendaController.listar(req, res, next)
+
+        expect(agendaService.listar).toHaveBeenCalledWith({ busqueda: 'gomez' })
+        expect(res.status).toHaveBeenCalledWith(200)
+    })
+
+    it('debe responder 400 si busqueda supera los 100 caracteres', async () => {
+        const { req, res, next } = crearMocks(
+            {},
+            {},
+            { busqueda: 'a'.repeat(101) },
+        )
+
+        await agendaController.listar(req, res, next)
+
+        expect(next).toHaveBeenCalledWith(
+            expect.objectContaining({ statusCode: 400 }),
+        )
+        expect(agendaService.listar).not.toHaveBeenCalled()
+    })
 })
 
 describe('agendaController.buscarPorId', () => {

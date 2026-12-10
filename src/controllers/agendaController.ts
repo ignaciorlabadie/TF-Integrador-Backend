@@ -10,6 +10,7 @@ import type {
 import { AppError } from '../errors/AppError.js'
 import { MENSAJES } from '../errors/mensajes.js'
 import { validarId } from '../utils/validarId.js'
+import { normalizarBusqueda } from '../utils/busqueda.js'
 
 function validarDatosCrearAgenda(body: Request['body']): DatosAgenda {
     const datos = body ?? {}
@@ -96,6 +97,12 @@ export class AgendaController {
                 }
 
                 filtros.activo = activo === 'true'
+            }
+
+            const busqueda = normalizarBusqueda(req.query.busqueda)
+
+            if (busqueda !== undefined) {
+                filtros.busqueda = busqueda
             }
 
             const agendas = await agendaService.listar(filtros)

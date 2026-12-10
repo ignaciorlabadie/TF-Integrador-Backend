@@ -23,6 +23,7 @@
  */
 
 import { Op } from 'sequelize'
+import type { WhereOptions } from 'sequelize'
 import { Agenda, Profesional, Turno } from '../models/index.js'
 import { AppError } from '../errors/AppError.js'
 import { MENSAJES } from '../errors/mensajes.js'
@@ -35,10 +36,12 @@ import {
 } from '../utils/horarios.js'
 import { validarEnteroPositivo } from '../utils/validarId.js'
 import { validarDiaSemana } from '../utils/validacionesEntidades.js'
+import { esNumeroEntero, patronContiene } from '../utils/busqueda.js'
 
 export interface ListarAgendasFiltros {
     profesionalId?: number
     activo?: boolean
+    busqueda?: string
 }
 
 export interface ListarAgendasPorProfesionalFiltros {
@@ -100,6 +103,34 @@ function incluirProfesional() {
         as: 'profesional',
         attributes: ['id', 'nombre', 'apellido', 'matricula', 'especialidad'],
     }
+}
+
+/**
+ * Arma el where de búsqueda por texto.
+ * Busca en los datos públicos del profesional y, si el término es numérico,
+ * también por id de agenda o de profesional.
+ */
+function filtroBusqueda(busqueda?: string): { where?: WhereOptions } {
+    if (!busqueda) {
+        return {}
+    }
+
+    const patron = { [Op.iLike]: patronContiene(busqueda) }
+    const condiciones: WhereOptions[] = [
+        { '$profesional.nombre$': patron },
+        { '$profesional.apellido$': patron },
+        { '$profesional.especialidad$': patron },
+        { '$profesional.matricula$': patron },
+    ]
+
+    if (esNumeroEntero(busqueda)) {
+        condiciones.push(
+            { id: Number(busqueda) },
+            { profesionalId: Number(busqueda) },
+        )
+    }
+
+    return { where: { [Op.or]: condiciones } }
 }
 
 /**
@@ -279,8 +310,13 @@ export class AgendaService {
             where.activo = filtros.activo
         }
 
+        const filtro = filtroBusqueda(filtros.busqueda)
+        const whereFinal: WhereOptions = filtro.where
+            ? { [Op.and]: [where, filtro.where] }
+            : where
+
         return Agenda.findAll({
-            where,
+            where: whereFinal,
             include: [incluirProfesional()],
             order: [['id', 'ASC']],
         })
