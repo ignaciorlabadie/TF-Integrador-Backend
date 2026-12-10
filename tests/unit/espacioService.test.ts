@@ -1,3 +1,4 @@
+import { Op } from 'sequelize'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('../../src/models/index.js', async () => {
@@ -81,6 +82,59 @@ describe('espacioService.listar', () => {
             espacioService.listar({ ubicacion: 'ARRIBA' as never }),
         ).rejects.toMatchObject({ statusCode: 400 })
         expect(espacioModel.findAll).not.toHaveBeenCalled()
+    })
+
+    it('debe buscar por coincidencia en el nombre', async () => {
+        vi.mocked(espacioModel.findAll).mockResolvedValue([] as never)
+
+        await espacioService.listar({ busqueda: 'sala' })
+
+        expect(espacioModel.findAll).toHaveBeenCalledWith({
+            where: {
+                [Op.and]: [
+                    {},
+                    { [Op.or]: [{ nombre: { [Op.iLike]: '%sala%' } }] },
+                ],
+            },
+            order: [['id', 'ASC']],
+        })
+    })
+
+    it('debe buscar también por id cuando el término es numérico', async () => {
+        vi.mocked(espacioModel.findAll).mockResolvedValue([] as never)
+
+        await espacioService.listar({ busqueda: '10' })
+
+        expect(espacioModel.findAll).toHaveBeenCalledWith({
+            where: {
+                [Op.and]: [
+                    {},
+                    {
+                        [Op.or]: [
+                            { nombre: { [Op.iLike]: '%10%' } },
+                            { id: 10 },
+                        ],
+                    },
+                ],
+            },
+            order: [['id', 'ASC']],
+        })
+    })
+
+    it('debe combinar la búsqueda con los filtros existentes', async () => {
+        vi.mocked(espacioModel.findAll).mockResolvedValue([] as never)
+
+        await espacioService.listar({ activo: true, busqueda: 'sala' })
+
+        expect(espacioModel.findAll).toHaveBeenCalledWith({
+            where: {
+                [Op.and]: [
+                    { activo: true },
+                    { [Op.or]: [{ nombre: { [Op.iLike]: '%sala%' } }] },
+                ],
+            },
+            order: [['id', 'ASC']],
+        })
     })
 })
 

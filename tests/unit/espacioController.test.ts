@@ -131,6 +131,32 @@ describe('espacioController.listar', () => {
         expect(next).toHaveBeenCalledWith(error)
         expect(res.status).not.toHaveBeenCalled()
     })
+
+    it('debe parsear el filtro busqueda desde el query', async () => {
+        vi.mocked(espacioService.listar).mockResolvedValue([] as never)
+
+        const { req, res, next } = crearMocks({}, {}, { busqueda: '  sala ' })
+
+        await espacioController.listar(req, res, next)
+
+        expect(espacioService.listar).toHaveBeenCalledWith({ busqueda: 'sala' })
+        expect(res.status).toHaveBeenCalledWith(200)
+    })
+
+    it('debe responder 400 si busqueda supera los 100 caracteres', async () => {
+        const { req, res, next } = crearMocks(
+            {},
+            {},
+            { busqueda: 'a'.repeat(101) },
+        )
+
+        await espacioController.listar(req, res, next)
+
+        expect(next).toHaveBeenCalledWith(
+            expect.objectContaining({ statusCode: 400 }),
+        )
+        expect(espacioService.listar).not.toHaveBeenCalled()
+    })
 })
 
 describe('espacioController.buscarPorId', () => {

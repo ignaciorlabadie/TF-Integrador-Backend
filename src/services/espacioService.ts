@@ -1,4 +1,5 @@
 import { Op } from 'sequelize'
+import type { WhereOptions } from 'sequelize'
 import { Espacio, AsignacionEspacio, Profesional } from '../models/index.js'
 import { AppError } from '../errors/AppError.js'
 import { MENSAJES } from '../errors/mensajes.js'
@@ -10,11 +11,13 @@ import {
     esTipoEspacioValido,
     esUbicacionEspacioValida,
 } from '../utils/validacionesEntidades.js'
+import { esNumeroEntero, patronContiene } from '../utils/busqueda.js'
 
 export interface ListarEspaciosFiltros {
     activo?: boolean
     tipo?: TipoEspacio
     ubicacion?: UbicacionEspacio
+    busqueda?: string
 }
 
 export interface DatosEspacio {
@@ -47,6 +50,25 @@ function validarUbicacion(valor: unknown): UbicacionEspacio {
     }
 
     return valor
+}
+
+/**
+ * Arma el where de búsqueda por texto sobre el nombre del espacio
+ * y, si el término es numérico, también por id.
+ */
+function filtroBusqueda(busqueda?: string): { where?: WhereOptions } {
+    if (!busqueda) {
+        return {}
+    }
+
+    const patron = { [Op.iLike]: patronContiene(busqueda) }
+    const condiciones: WhereOptions[] = [{ nombre: patron }]
+
+    if (esNumeroEntero(busqueda)) {
+        condiciones.push({ id: Number(busqueda) })
+    }
+
+    return { where: { [Op.or]: condiciones } }
 }
 
 async function obtenerOcupacion(
@@ -137,8 +159,13 @@ export class EspacioService {
             where.ubicacion = validarUbicacion(filtros.ubicacion)
         }
 
+        const filtro = filtroBusqueda(filtros.busqueda)
+        const whereFinal: WhereOptions = filtro.where
+            ? { [Op.and]: [where, filtro.where] }
+            : where
+
         return Espacio.findAll({
-            where,
+            where: whereFinal,
             order: [['id', 'ASC']],
         })
     }
