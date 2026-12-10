@@ -60,12 +60,22 @@ profesional asociado.
 
 Devuelve `200` con todas las agendas y su profesional.
 
-### Filtros (query)
-
 | Parámetro       | Tipo    | Descripción        |
 | --------------- | ------- | ------------------ |
 | `profesionalId` | number  | ID del profesional |
 | `activo`        | boolean | `true` o `false`   |
+| `busqueda`      | string  | Ver abajo          |
+
+`busqueda` (hasta 100 caracteres) busca sin distinguir mayúsculas en el nombre,
+apellido, especialidad y matrícula del profesional. Si es numérico, también por
+`id` de la agenda o de profesional.
+
+El frontend la usa con un debounce de 300 ms, para no consultar la base en cada tecla.
+
+Ejemplo: `GET /api/agendas?busqueda=gomez`.
+
+Responde `400` (`La búsqueda debe ser un texto de hasta 100 caracteres`) si
+`busqueda` llega repetida o es demasiado larga.
 
 ## GET /api/agendas/profesional/:profesionalId
 

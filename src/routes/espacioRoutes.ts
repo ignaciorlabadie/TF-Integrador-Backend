@@ -90,6 +90,16 @@ router.get(
  *           enum:
  *             - ADELANTE
  *             - ATRAS
+ *       - name: busqueda
+ *         in: query
+ *         required: false
+ *         description: >-
+ *           Texto a buscar en el nombre del espacio. Si es un número, también
+ *           busca por id.
+ *         schema:
+ *           type: string
+ *           maxLength: 100
+ *           example: sala
  *     responses:
  *       '200':
  *         description: Listado de espacios.

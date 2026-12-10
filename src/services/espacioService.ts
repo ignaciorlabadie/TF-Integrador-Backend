@@ -154,7 +154,6 @@ export class EspacioService {
         return this.buscarPorId(idValidado)
     }
 
-
     /**
      * Lista espacios con filtros opcionales y búsqueda por texto (`nombre`, o `id` si es numérico).
      * Ordena por `id` ascendente.

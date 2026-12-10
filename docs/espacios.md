@@ -49,8 +49,16 @@ Devuelve `200` con un array de espacios. Filtros opcionales (query):
 | `activo`    | boolean | `true` o `false`           |
 | `tipo`      | string  | `GIMNASIO` o `CONSULTORIO` |
 | `ubicacion` | string  | `ADELANTE` o `ATRAS`       |
+| `busqueda`  | string  | Ver abajo                  |
 
-Un filtro inválido responde `400`.
+`busqueda` (hasta 100 caracteres) busca sin distinguir mayúsculas en el nombre
+del espacio. Si es numérico, también por `id`.
+
+El frontend la usa con un debounce de 300 ms, para no consultar la base en cada tecla.
+
+Ejemplo: `GET /api/espacios?busqueda=sala`.
+
+Un filtro inválido o una `busqueda` de más de 100 caracteres responde `400`.
 
 ## GET /api/espacios/:id
 

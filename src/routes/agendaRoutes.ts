@@ -28,6 +28,17 @@ const router = Router()
  *         description: Filtra por estado activo/inactivo.
  *         schema:
  *           type: boolean
+ *       - name: busqueda
+ *         in: query
+ *         required: false
+ *         description: >-
+ *           Texto a buscar (sin distinguir mayúsculas) en nombre, apellido,
+ *           especialidad o matrícula del profesional. Si es un número, también
+ *           busca por id de agenda o de profesional.
+ *         schema:
+ *           type: string
+ *           maxLength: 100
+ *           example: gomez
  *     responses:
  *       '200':
  *         description: Listado de agendas con el profesional asociado.
