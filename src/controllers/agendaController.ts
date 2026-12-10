@@ -10,6 +10,8 @@ import type {
 import { AppError } from '../errors/AppError.js'
 import { MENSAJES } from '../errors/mensajes.js'
 import { validarId } from '../utils/validarId.js'
+import { normalizarBusqueda } from '../utils/busqueda.js'
+import { esDiaSemanaValido } from '../utils/validacionesEntidades.js'
 
 function validarDatosCrearAgenda(body: Request['body']): DatosAgenda {
     const datos = body ?? {}
@@ -81,7 +83,7 @@ export class AgendaController {
     async listar(req: Request, res: Response, next: NextFunction) {
         try {
             const filtros: ListarAgendasFiltros = {}
-            const { profesionalId, activo } = req.query
+            const { profesionalId, activo, diaSemana } = req.query
 
             if (profesionalId !== undefined) {
                 filtros.profesionalId = validarId(
@@ -96,6 +98,20 @@ export class AgendaController {
                 }
 
                 filtros.activo = activo === 'true'
+            }
+
+            if (diaSemana !== undefined) {
+                if (!esDiaSemanaValido(diaSemana)) {
+                    throw new AppError(400, MENSAJES.DIA_SEMANA_INVALIDO)
+                }
+
+                filtros.diaSemana = diaSemana
+            }
+
+            const busqueda = normalizarBusqueda(req.query.busqueda)
+
+            if (busqueda !== undefined) {
+                filtros.busqueda = busqueda
             }
 
             const agendas = await agendaService.listar(filtros)

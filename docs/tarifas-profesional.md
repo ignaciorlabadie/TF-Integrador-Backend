@@ -95,7 +95,19 @@ Devuelve `200` con las tarifas ordenadas por `fechaDesde` descendente y, ante
 empate, por `id` descendente.
 
 Filtros opcionales (query): `alcance`, `especialidad`, `profesionalId`,
-`tipoEspacio` y `vigente`.
+`tipoEspacio`, `vigente` y `busqueda`.
+
+`busqueda` (hasta 100 caracteres) busca sin distinguir mayúsculas en la
+`especialidad` y en nombre, apellido y especialidad del profesional. Si es
+numérico, también por `id` de la tarifa o de profesional. Aplica también a los
+dos listados que recibe un `PROFESIONAL` (propias y de su especialidad).
+
+El frontend la usa con un debounce de 300 ms, para no consultar la base en cada tecla.
+
+Ejemplo: `GET /api/tarifas-profesional?busqueda=kinesio`.
+
+Responde `400` (`La búsqueda debe ser un texto de hasta 100 caracteres`) si
+`busqueda` llega repetida o es demasiado larga.
 
 - `vigente=true` → `fechaHasta IS NULL`.
 - `vigente=false` → `fechaHasta IS NOT NULL`.

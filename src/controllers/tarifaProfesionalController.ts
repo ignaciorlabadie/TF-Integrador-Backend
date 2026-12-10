@@ -12,6 +12,7 @@ import { MENSAJES } from '../errors/mensajes.js'
 import { ALCANCES_TARIFA, type AlcanceTarifa } from '../types/AlcanceTarifa.js'
 import { TIPOS_ESPACIO, type TipoEspacio } from '../types/TipoEspacio.js'
 import { validarId } from '../utils/validarId.js'
+import { normalizarBusqueda } from '../utils/busqueda.js'
 
 function parsearVigente(valor: unknown): boolean {
     if (valor === 'true') {
@@ -106,6 +107,9 @@ function filtrosComunes(
             ? { tipoEspacio: filtros.tipoEspacio }
             : {}),
         ...(filtros.vigente !== undefined ? { vigente: filtros.vigente } : {}),
+        ...(filtros.busqueda !== undefined
+            ? { busqueda: filtros.busqueda }
+            : {}),
     }
 }
 
@@ -154,6 +158,12 @@ export class TarifaProfesionalController {
 
             if (vigente !== undefined) {
                 filtros.vigente = parsearVigente(vigente)
+            }
+
+            const busqueda = normalizarBusqueda(req.query.busqueda)
+
+            if (busqueda !== undefined) {
+                filtros.busqueda = busqueda
             }
 
             if (req.usuario?.rol === 'PROFESIONAL') {
