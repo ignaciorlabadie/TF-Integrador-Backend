@@ -1,3 +1,4 @@
+import { Op } from 'sequelize'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import request from 'supertest'
 import jwt from 'jsonwebtoken'
@@ -199,6 +200,45 @@ describe('GET /api/asignaciones-espacio', () => {
     it('debe responder 400 si espacioId no es válido', async () => {
         const respuesta = await request(app)
             .get('/api/asignaciones-espacio?espacioId=abc')
+            .set('Authorization', `Bearer ${tokenPara(1, 'ADMIN')}`)
+
+        expect(respuesta.status).toBe(400)
+        expect(asignacionEspacioModel.findAll).not.toHaveBeenCalled()
+    })
+
+    it('debe aplicar la busqueda por texto', async () => {
+        vi.mocked(asignacionEspacioModel.findAll).mockResolvedValue([
+            asignacionFija,
+        ] as never)
+
+        const respuesta = await request(app)
+            .get('/api/asignaciones-espacio?busqueda=sala')
+            .set('Authorization', `Bearer ${tokenPara(1, 'ADMIN')}`)
+
+        expect(respuesta.status).toBe(200)
+        expect(asignacionEspacioModel.findAll).toHaveBeenCalledWith(
+            expect.objectContaining({
+                where: {
+                    [Op.and]: [
+                        {},
+                        {
+                            [Op.or]: expect.arrayContaining([
+                                {
+                                    '$espacio.nombre$': {
+                                        [Op.iLike]: '%sala%',
+                                    },
+                                },
+                            ]),
+                        },
+                    ],
+                },
+            }),
+        )
+    })
+
+    it('debe responder 400 si busqueda es demasiado larga', async () => {
+        const respuesta = await request(app)
+            .get(`/api/asignaciones-espacio?busqueda=${'a'.repeat(101)}`)
             .set('Authorization', `Bearer ${tokenPara(1, 'ADMIN')}`)
 
         expect(respuesta.status).toBe(400)

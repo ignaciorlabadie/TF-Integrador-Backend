@@ -119,6 +119,36 @@ describe('asignacionEspacioController.listar', () => {
         expect(res.status).toHaveBeenCalledWith(200)
     })
 
+    it('debe parsear el filtro busqueda desde el query', async () => {
+        vi.mocked(asignacionEspacioService.listar).mockResolvedValue(
+            [] as never,
+        )
+
+        const { req, res, next } = crearMocks({}, {}, { busqueda: '  sala ' })
+
+        await asignacionEspacioController.listar(req, res, next)
+
+        expect(asignacionEspacioService.listar).toHaveBeenCalledWith({
+            busqueda: 'sala',
+        })
+        expect(res.status).toHaveBeenCalledWith(200)
+    })
+
+    it('debe responder 400 si busqueda supera los 100 caracteres', async () => {
+        const { req, res, next } = crearMocks(
+            {},
+            {},
+            { busqueda: 'a'.repeat(101) },
+        )
+
+        await asignacionEspacioController.listar(req, res, next)
+
+        expect(next).toHaveBeenCalledWith(
+            expect.objectContaining({ statusCode: 400 }),
+        )
+        expect(asignacionEspacioService.listar).not.toHaveBeenCalled()
+    })
+
     it('debe responder 400 si espacioId es inválido', async () => {
         const { req, res, next } = crearMocks({}, {}, { espacioId: 'abc' })
 

@@ -9,6 +9,7 @@ import { MENSAJES } from '../errors/mensajes.js'
 import { esTipoAsignacionValido } from '../utils/validacionesEntidades.js'
 import { validarId } from '../utils/validarId.js'
 import { profesionalService } from '../services/profesionalService.js'
+import { normalizarBusqueda } from '../utils/busqueda.js'
 
 function validarDatosAsignacion(body: Request['body']): DatosAsignacionEspacio {
     const datos = body ?? {}
@@ -85,6 +86,12 @@ export class AsignacionEspacioController {
                 }
 
                 filtros.tipo = tipo
+            }
+
+            const busqueda = normalizarBusqueda(req.query.busqueda)
+
+            if (busqueda !== undefined) {
+                filtros.busqueda = busqueda
             }
 
             if (req.usuario?.rol === 'PROFESIONAL') {

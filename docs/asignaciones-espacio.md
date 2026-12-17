@@ -76,8 +76,18 @@ Devuelve `201` con la asignación, incluidos `espacio` y `profesional`.
 ## GET /api/asignaciones-espacio
 
 Devuelve `200` con las asignaciones. Filtros opcionales (query): `espacioId`,
-`profesionalId` y `tipo`. Si el token es de un profesional, se ignora
-`profesionalId` y se fuerza el suyo.
+`profesionalId`, `tipo` y `busqueda`.
+
+`busqueda` (hasta 100 caracteres) busca sin distinguir mayúsculas en el nombre
+del espacio y en nombre, apellido, especialidad y matrícula del profesional.
+Si es numérico, también busca por id de asignación, de espacio o de profesional.
+
+El frontend la usa con un debounce de 300 ms, para no consultar la base en cada tecla.
+
+Ejemplo: `GET /api/asignaciones-espacio?busqueda=sala`.
+
+Si el token es de un profesional, se ignora `profesionalId` y se fuerza el
+suyo. Responde `400` si `busqueda` llega repetida o es demasiado larga.
 
 ## GET /api/asignaciones-espacio/:id
 
