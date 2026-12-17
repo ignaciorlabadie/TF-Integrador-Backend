@@ -1,4 +1,4 @@
-import { Op } from 'sequelize' 
+import { Op } from 'sequelize'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('../../src/models/index.js', async () => {
@@ -148,7 +148,11 @@ describe('asignacionEspacioService.listar', () => {
                         {},
                         {
                             [Op.or]: expect.arrayContaining([
-                                { '$espacio.nombre$': { [Op.iLike]: '%sala%' } },
+                                {
+                                    '$espacio.nombre$': {
+                                        [Op.iLike]: '%sala%',
+                                    },
+                                },
                             ]),
                         },
                     ],

@@ -120,7 +120,9 @@ describe('asignacionEspacioController.listar', () => {
     })
 
     it('debe parsear el filtro busqueda desde el query', async () => {
-        vi.mocked(asignacionEspacioService.listar).mockResolvedValue([] as never)
+        vi.mocked(asignacionEspacioService.listar).mockResolvedValue(
+            [] as never,
+        )
 
         const { req, res, next } = crearMocks({}, {}, { busqueda: '  sala ' })
 

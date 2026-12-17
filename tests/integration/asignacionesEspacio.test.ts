@@ -223,7 +223,11 @@ describe('GET /api/asignaciones-espacio', () => {
                         {},
                         {
                             [Op.or]: expect.arrayContaining([
-                                { '$espacio.nombre$': { [Op.iLike]: '%sala%' } },
+                                {
+                                    '$espacio.nombre$': {
+                                        [Op.iLike]: '%sala%',
+                                    },
+                                },
                             ]),
                         },
                     ],
