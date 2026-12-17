@@ -16,11 +16,13 @@ import {
     validarTipoAsignacion,
 } from '../utils/validacionesEntidades.js'
 import { validarEnteroPositivo } from '../utils/validarId.js'
+import { esNumeroEntero, patronContiene } from '../utils/busqueda.js'
 
 export interface ListarAsignacionesEspacioFiltros {
     espacioId?: number
     profesionalId?: number
     tipo?: TipoAsignacionEspacio
+    busqueda?: string
 }
 
 export interface DatosAsignacionEspacio {
@@ -132,6 +134,31 @@ function incluirRelaciones() {
     ]
 }
 
+function filtroBusqueda(busqueda?: string): { where?: WhereOptions } {
+    if (!busqueda) {
+        return {}
+    }
+
+    const patron = { [Op.iLike]: patronContiene(busqueda) }
+    const condiciones: WhereOptions[] = [
+        { '$espacio.nombre$': patron },
+        { '$profesional.nombre$': patron },
+        { '$profesional.apellido$': patron },
+        { '$profesional.especialidad$': patron },
+        { '$profesional.matricula$': patron },
+    ]
+
+    if (esNumeroEntero(busqueda)) {
+        condiciones.push(
+            { id: Number(busqueda) },
+            { espacioId: Number(busqueda) },
+            { profesionalId: Number(busqueda) },
+        )
+    }
+
+    return { where: { [Op.or]: condiciones } }
+}
+
 function validarDatosCreacion(
     datos: DatosAsignacionEspacio,
 ): DatosAsignacionValidados {
@@ -210,8 +237,13 @@ export class AsignacionEspacioService {
             where.tipo = filtros.tipo
         }
 
+        const filtro = filtroBusqueda(filtros.busqueda)
+        const whereFinal: WhereOptions = filtro.where
+            ? { [Op.and]: [where, filtro.where] }
+            : (where as WhereOptions)
+
         return AsignacionEspacio.findAll({
-            where,
+            where: whereFinal,
             include: incluirRelaciones(),
             order: [['id', 'ASC']],
         })
