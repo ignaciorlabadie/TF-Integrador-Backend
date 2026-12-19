@@ -51,6 +51,9 @@ export const MENSAJES = {
     PERFIL_PACIENTE_REQUERIDO:
         'La cuenta no tiene un perfil de paciente asociado',
 
+    // Estadísticas
+    PERIODO_ESTADISTICA_INVALIDO: 'El período debe ser semana o mes',
+
     // Validaciones de dominio compartidas
     DIA_SEMANA_INVALIDO: 'El día de la semana no es válido',
     HORA_INVALIDA: 'Las horas deben tener un formato válido HH:mm',

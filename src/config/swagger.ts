@@ -242,6 +242,37 @@ const profesionalSchema = {
     },
 }
 
+const profesionalEstadistica = {
+    type: 'object',
+    required: ['id', 'nombre', 'apellido'],
+    properties: {
+        id: { type: 'integer', example: 2 },
+        nombre: { type: 'string', example: 'Maria' },
+        apellido: { type: 'string', example: 'Lopez' },
+    },
+}
+
+// Respuesta común de /estadisticas: el rango consultado y un dato por
+// día, mes o profesional.
+function estadisticaConRango(propiedadesDato: Record<string, unknown>) {
+    return {
+        type: 'object',
+        required: ['desde', 'hasta', 'datos'],
+        properties: {
+            desde: { type: 'string', format: 'date', example: '2026-12-14' },
+            hasta: { type: 'string', format: 'date', example: '2026-12-20' },
+            datos: {
+                type: 'array',
+                items: {
+                    type: 'object',
+                    required: Object.keys(propiedadesDato),
+                    properties: propiedadesDato,
+                },
+            },
+        },
+    }
+}
+
 const profesionalPublicoSchema = {
     type: 'object',
     description:
@@ -1120,6 +1151,10 @@ const options = {
                 description:
                     'Autorizaciones de acceso a estudios por profesional.',
             },
+            {
+                name: 'Estadísticas',
+                description: 'Indicadores de turnos para el panel del ADMIN.',
+            },
         ],
         components: {
             securitySchemes: {
@@ -1405,6 +1440,34 @@ const options = {
                 },
                 Turno: turnoSchema,
                 CrearTurnoRequest: crearTurnoSchema,
+                EstadisticaCanceladosPorMes: estadisticaConRango({
+                    mes: { type: 'string', example: '2026-12' },
+                    cantidad: { type: 'integer', example: 3 },
+                }),
+                EstadisticaTurnosPorDia: estadisticaConRango({
+                    fecha: {
+                        type: 'string',
+                        format: 'date',
+                        example: '2026-12-14',
+                    },
+                    cantidad: { type: 'integer', example: 8 },
+                }),
+                EstadisticaProfesionalTopPorDia: estadisticaConRango({
+                    fecha: {
+                        type: 'string',
+                        format: 'date',
+                        example: '2026-12-14',
+                    },
+                    cantidad: { type: 'integer', example: 5 },
+                    profesional: {
+                        ...profesionalEstadistica,
+                        nullable: true,
+                    },
+                }),
+                EstadisticaTurnosPorProfesional: estadisticaConRango({
+                    profesional: profesionalEstadistica,
+                    cantidad: { type: 'integer', example: 12 },
+                }),
                 HorarioLibre: {
                     type: 'object',
                     required: ['agendaId', 'hora'],
