@@ -20,6 +20,36 @@ Gestión de cuentas (`users`). Un usuario siempre tiene un rol:
 | `PATCH` | `/api/usuarios/:id/desactivar` | `ADMIN`                     | Desactiva una cuenta                    |
 | `PATCH` | `/api/usuarios/:id/reactivar`  | `ADMIN`                     | Reactiva una cuenta                     |
 
+### Baja de usuarios: lógica, no física
+
+No hay `DELETE /api/usuarios/:id`. La "D" del CRUD de usuarios es una **baja
+lógica**: `PATCH .../desactivar` pone `activo = false` y `PATCH .../reactivar`
+la revierte. Es una decisión de diseño, no un faltante:
+
+- **Integridad referencial.** Una cuenta está referenciada por el perfil de
+  paciente o de profesional (`usuarioId`), y a través de ellos por turnos,
+  agendas, estudios, tarifas y pagos. También la referencian los pagos que
+  confirmó un `ADMIN` (`confirmadoPorUsuarioId`). Todas las claves foráneas
+  usan `RESTRICT`, así que la base rechazaría el borrado de una cuenta con
+  historial. Borrar en cascada no es una opción: se perdería la historia
+  clínica y contable.
+- **Historial y trazabilidad.** Los turnos pasados, los estudios y los pagos
+  confirmados tienen que seguir mostrando quién los hizo, aunque esa persona
+  ya no use el sistema.
+- **Es reversible.** Una cuenta dada de baja por error se recupera con
+  `reactivar`, sin volver a cargar datos ni perder relaciones.
+- **El efecto es el mismo que un borrado para la seguridad.** Una cuenta
+  inactiva no puede iniciar sesión ni recuperar la contraseña, y
+  `verificarToken` rechaza con `401` cualquier token emitido antes de la
+  desactivación.
+- **El email queda reservado.** Mientras la cuenta exista, nadie puede
+  registrarse con ese email y hacerse pasar por la persona dada de baja.
+
+Para pacientes sí existe `DELETE /api/pacientes/:id`, pero solo cuando el
+paciente no tiene historial (es el caso de un alta cargada por error). Con
+historial responde `409` y la baja también es lógica (ver
+[Pacientes](./pacientes.md)).
+
 ---
 
 ## POST /api/usuarios
