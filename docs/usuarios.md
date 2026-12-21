@@ -4,7 +4,9 @@ Gestión de cuentas (`users`). Un usuario siempre tiene un rol:
 `PACIENTE`, `PROFESIONAL` o `ADMIN`.
 
 > El alta de **pacientes** no se hace por estos endpoints. Se realiza en
-> [`POST /api/pacientes`](./pacientes.md), que crea la cuenta y su perfil juntos.
+> [`POST /api/pacientes`](./pacientes.md#post-apipacientes) (registro público)
+> o en [`POST /api/pacientes/admin`](./pacientes.md#post-apipacientesadmin)
+> (alta por un `ADMIN`), que crean la cuenta y su perfil juntos.
 
 ## Resumen
 
