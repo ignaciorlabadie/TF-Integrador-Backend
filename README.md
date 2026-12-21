@@ -412,6 +412,29 @@ La documentación detallada de la API está en [`docs/`](./docs/README.md):
 - [Autorizaciones de estudio](./docs/autorizaciones-estudio.md): acceso de profesionales a estudios.
 - [Modelo de datos](./docs/modelo-datos.md): tablas, relaciones y diagrama ER.
 
+### Colección de Postman
+
+En [`docs/postman/`](./docs/postman/) están la colección con las operaciones
+de la API y un entorno para correrla en local:
+
+- `TF-Integrador-Backend.postman_collection.json`
+- `TF-Integrador-Backend.postman_environment.json` (entorno "TF Integrador - Local")
+
+Para usarla:
+
+1. Levantar la API con la base migrada y los seeders (ver [Ejecución](#ejecución)).
+2. Poner `RECAPTCHA_HABILITADO=false` en el `.env`: Postman no puede resolver
+   el reCAPTCHA del login y del registro de pacientes.
+3. Importar los dos archivos en Postman, seleccionar el entorno y ejecutar
+   **Auth > POST /auth/login**. El JWT queda guardado y lo usan el resto de los
+   requests.
+
+La colección se puede correr entera con el Runner y repetir: DNI, emails y
+fechas se generan en cada envío, y los `PATCH` y `DELETE` actúan sobre los
+registros que crea la propia colección, no sobre los de los seeders. La
+descripción de la colección detalla las respuestas esperables según el rol y
+los usuarios de prueba.
+
 ## Flujo de alta de usuarios
 
 El rol de una cuenta **no lo decide el cliente**: se define por el endpoint que
