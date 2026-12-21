@@ -242,6 +242,117 @@ describe('POST /api/pacientes', () => {
     })
 })
 
+describe('POST /api/pacientes/admin', () => {
+    function simularAltaExitosa() {
+        vi.mocked(pacienteModel.findOne).mockResolvedValue(null)
+        vi.mocked(usuarioModel.findOne).mockResolvedValue(null)
+        vi.mocked(usuarioModel.create).mockResolvedValue({
+            id: 10,
+            email: 'paciente@test.com',
+            rol: 'PACIENTE',
+            activo: true,
+        } as never)
+        vi.mocked(pacienteModel.create).mockResolvedValue({
+            id: 3,
+            usuarioId: 10,
+            ...datosPaciente,
+        } as never)
+        vi.mocked(pacienteModel.findByPk).mockResolvedValue(
+            pacienteConUsuario as never,
+        )
+    }
+
+    it('debe responder 401 sin token', async () => {
+        const respuesta = await request(app)
+            .post('/api/pacientes/admin')
+            .send(datosPaciente)
+
+        expect(respuesta.status).toBe(401)
+        expect(usuarioModel.create).not.toHaveBeenCalled()
+    })
+
+    it.each(['PACIENTE', 'PROFESIONAL'] as const)(
+        'debe responder 403 a un %s',
+        async (rol) => {
+            const respuesta = await request(app)
+                .post('/api/pacientes/admin')
+                .set('Authorization', `Bearer ${tokenPara(10, rol)}`)
+                .send(datosPaciente)
+
+            expect(respuesta.status).toBe(403)
+            expect(usuarioModel.create).not.toHaveBeenCalled()
+            expect(pacienteModel.create).not.toHaveBeenCalled()
+        },
+    )
+
+    it('debe crear cuenta PACIENTE sin verificar y perfil, y enviar el email de bienvenida', async () => {
+        simularAltaExitosa()
+
+        const respuesta = await request(app)
+            .post('/api/pacientes/admin')
+            .set('Authorization', `Bearer ${tokenPara(99, 'ADMIN')}`)
+            .send(datosPaciente)
+
+        expect(respuesta.status).toBe(201)
+        expect(respuesta.body.id).toBe(3)
+        expect(respuesta.body.usuario.email).toBe('paciente@test.com')
+        expect(usuarioModel.create).toHaveBeenCalledWith(
+            expect.objectContaining({
+                email: 'paciente@test.com',
+                rol: 'PACIENTE',
+                emailVerificado: false,
+            }),
+            expect.anything(),
+        )
+        expect(pacienteModel.create).toHaveBeenCalledWith(
+            expect.objectContaining({ usuarioId: 10, dni: '12345678' }),
+            expect.anything(),
+        )
+        expect(enviarEmailBienvenida).toHaveBeenCalledWith(
+            'paciente@test.com',
+            expect.stringMatching(/^[a-f0-9]{64}$/),
+            'Ana',
+        )
+    })
+
+    it('no debe exigir reCAPTCHA aunque esté habilitado', async () => {
+        vi.stubEnv('RECAPTCHA_HABILITADO', 'true')
+        simularAltaExitosa()
+
+        const respuesta = await request(app)
+            .post('/api/pacientes/admin')
+            .set('Authorization', `Bearer ${tokenPara(99, 'ADMIN')}`)
+            .send(datosPaciente)
+
+        expect(respuesta.status).toBe(201)
+    })
+
+    it('debe rechazar datos inválidos', async () => {
+        const respuesta = await request(app)
+            .post('/api/pacientes/admin')
+            .set('Authorization', `Bearer ${tokenPara(99, 'ADMIN')}`)
+            .send({ ...datosPaciente, dni: '12' })
+
+        expect(respuesta.status).toBe(400)
+        expect(usuarioModel.create).not.toHaveBeenCalled()
+    })
+
+    it('debe rechazar un DNI ya registrado', async () => {
+        vi.mocked(pacienteModel.findOne).mockResolvedValue({
+            id: 3,
+            dni: '12345678',
+        } as never)
+
+        const respuesta = await request(app)
+            .post('/api/pacientes/admin')
+            .set('Authorization', `Bearer ${tokenPara(99, 'ADMIN')}`)
+            .send(datosPaciente)
+
+        expect(respuesta.status).toBe(409)
+        expect(usuarioModel.create).not.toHaveBeenCalled()
+    })
+})
+
 describe('GET /api/pacientes', () => {
     it('debe responder 401 sin token', async () => {
         const respuesta = await request(app).get('/api/pacientes')

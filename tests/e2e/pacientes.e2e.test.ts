@@ -9,6 +9,7 @@ import {
     crearPaciente,
     crearProfesional,
     crearTurno,
+    datosPaciente,
     login,
     proximoDia,
 } from './helpers/fixtures.js'
@@ -43,6 +44,41 @@ describe('POST /api/pacientes', () => {
         const respuesta = await crearPaciente({ dni: '123' })
 
         expect(respuesta.status).toBe(400)
+    })
+})
+
+describe('POST /api/pacientes/admin', () => {
+    it('el ADMIN da de alta un paciente que debe verificar su email', async () => {
+        const respuesta = await request(app)
+            .post('/api/pacientes/admin')
+            .set('Authorization', authorization(base.admin().token))
+            .send(datosPaciente())
+
+        expect(respuesta.status).toBe(201)
+        expect(respuesta.body.usuario).toMatchObject({
+            email: 'paciente-e2e@tfi.local.com',
+            rol: 'PACIENTE',
+            emailVerificado: false,
+        })
+        expect(respuesta.body.usuario.password).toBeUndefined()
+
+        const intento = await login('paciente-e2e@tfi.local.com')
+
+        expect(intento.status).toBe(403)
+    })
+
+    it('rechaza el alta pedida por un paciente', async () => {
+        await crearPaciente()
+        const sesion = await login('paciente-e2e@tfi.local.com')
+
+        const respuesta = await request(app)
+            .post('/api/pacientes/admin')
+            .set('Authorization', authorization(sesion.body.token as string))
+            .send(
+                datosPaciente({ email: 'otro@tfi.local.com', dni: '30111299' }),
+            )
+
+        expect(respuesta.status).toBe(403)
     })
 })
 
