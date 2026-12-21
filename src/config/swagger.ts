@@ -1100,7 +1100,7 @@ const options = {
             {
                 name: 'Usuarios',
                 description:
-                    'Gestión de cuentas. El alta de pacientes se realiza en POST /pacientes.',
+                    'Gestión de cuentas. El alta de pacientes se realiza en POST /pacientes (registro público) o POST /pacientes/admin (ADMIN).',
             },
             {
                 name: 'Pacientes',

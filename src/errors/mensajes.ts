@@ -5,7 +5,7 @@ export const MENSAJES = {
     EMAIL_YA_REGISTRADO: 'El email ya está registrado',
     DNI_YA_REGISTRADO: 'El DNI ya está registrado',
     ALTA_PACIENTE_EN_PACIENTES:
-        'El alta de pacientes se realiza en POST /pacientes (crea el usuario y su perfil)',
+        'El alta de pacientes se realiza en POST /pacientes/admin (crea el usuario y su perfil)',
     USUARIO_NO_ENCONTRADO: 'Usuario no encontrado',
     RECUPERACION_SOLICITADA:
         'Si el email está registrado, vas a recibir un enlace de recuperación',

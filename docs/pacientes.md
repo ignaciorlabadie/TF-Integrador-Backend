@@ -8,17 +8,18 @@ y una cuenta asociada en `users` con rol `PACIENTE`.
 
 ## Resumen
 
-| Método   | Ruta                            | Acceso      | Descripción                                   |
-| -------- | ------------------------------- | ----------- | --------------------------------------------- |
-| `POST`   | `/api/pacientes`                | Público     | Registra un paciente (cuenta + perfil)        |
-| `GET`    | `/api/pacientes`                | `ADMIN`     | Lista todos los pacientes                     |
-| `GET`    | `/api/pacientes/me`             | Autenticado | Devuelve el perfil del paciente autenticado   |
-| `PUT`    | `/api/pacientes/me`             | Autenticado | Actualiza el perfil propio                    |
-| `GET`    | `/api/pacientes/:id`            | `ADMIN`     | Obtiene un paciente por ID                    |
-| `PUT`    | `/api/pacientes/:id`            | `ADMIN`     | Actualiza un paciente                         |
-| `PATCH`  | `/api/pacientes/:id/desactivar` | `ADMIN`     | Baja lógica: desactiva la cuenta del paciente |
-| `PATCH`  | `/api/pacientes/:id/reactivar`  | `ADMIN`     | Reactiva la cuenta del paciente               |
-| `DELETE` | `/api/pacientes/:id`            | `ADMIN`     | Elimina un paciente y su cuenta               |
+| Método   | Ruta                            | Acceso      | Descripción                                    |
+| -------- | ------------------------------- | ----------- | ---------------------------------------------- |
+| `POST`   | `/api/pacientes`                | Público     | Registra un paciente (cuenta + perfil)         |
+| `POST`   | `/api/pacientes/admin`          | `ADMIN`     | Da de alta un paciente desde la administración |
+| `GET`    | `/api/pacientes`                | `ADMIN`     | Lista todos los pacientes                      |
+| `GET`    | `/api/pacientes/me`             | Autenticado | Devuelve el perfil del paciente autenticado    |
+| `PUT`    | `/api/pacientes/me`             | Autenticado | Actualiza el perfil propio                     |
+| `GET`    | `/api/pacientes/:id`            | `ADMIN`     | Obtiene un paciente por ID                     |
+| `PUT`    | `/api/pacientes/:id`            | `ADMIN`     | Actualiza un paciente                          |
+| `PATCH`  | `/api/pacientes/:id/desactivar` | `ADMIN`     | Baja lógica: desactiva la cuenta del paciente  |
+| `PATCH`  | `/api/pacientes/:id/reactivar`  | `ADMIN`     | Reactiva la cuenta del paciente                |
+| `DELETE` | `/api/pacientes/:id`            | `ADMIN`     | Elimina un paciente y su cuenta                |
 
 > **Baja de un paciente.** Si el paciente no tiene historial (turnos ni
 > estudios), `DELETE` borra el perfil y la cuenta. Si tiene historial, no se
@@ -111,6 +112,42 @@ el servidor.
 | `400`  | `La dirección debe tener entre 3 y 150 caracteres`                  | Dirección inválida                |
 | `409`  | `El email ya está registrado`                                       | El email ya existe                |
 | `409`  | `El DNI ya está registrado`                                         | El DNI ya existe                  |
+
+---
+
+## POST /api/pacientes/admin
+
+Alta de un paciente hecha por un `ADMIN` desde el listado de pacientes (por
+ejemplo, cuando la persona se anota en recepción). Hace exactamente lo mismo
+que el [registro público](#post-apipacientes): crea la cuenta (`rol: PACIENTE`)
+y el perfil en una transacción, con `emailVerificado = false`, y envía el email
+de bienvenida con el enlace de verificación.
+
+La diferencia es el control de acceso: en lugar de reCAPTCHA exige un token de
+`ADMIN`. Es un endpoint aparte y no un `POST /api/pacientes` con token opcional
+para que cada ruta tenga una sola regla de acceso, y porque el endpoint decide
+el rol de la cuenta: el cliente nunca lo envía.
+
+**Acceso:** `Bearer` + rol `ADMIN`.
+
+### Body
+
+El mismo que [`POST /api/pacientes`](#body), sin `recaptchaToken`. La
+contraseña que carga el `ADMIN` es la inicial: el paciente puede cambiarla
+desde "Mi cuenta" o con la recuperación de contraseña.
+
+### Respuesta `201`
+
+Igual que [`POST /api/pacientes`](#respuesta-201).
+
+### Errores
+
+Los mismos `400` y `409` que [`POST /api/pacientes`](#errores), más:
+
+| Código | Mensaje                                       | Causa                    |
+| ------ | --------------------------------------------- | ------------------------ |
+| `401`  | `Token de autorización requerido`             | No se envió token        |
+| `403`  | `No tenés permisos para realizar esta acción` | El usuario no es `ADMIN` |
 
 ---
 

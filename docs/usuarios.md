@@ -4,7 +4,9 @@ Gestión de cuentas (`users`). Un usuario siempre tiene un rol:
 `PACIENTE`, `PROFESIONAL` o `ADMIN`.
 
 > El alta de **pacientes** no se hace por estos endpoints. Se realiza en
-> [`POST /api/pacientes`](./pacientes.md), que crea la cuenta y su perfil juntos.
+> [`POST /api/pacientes`](./pacientes.md#post-apipacientes) (registro público)
+> o en [`POST /api/pacientes/admin`](./pacientes.md#post-apipacientesadmin)
+> (alta por un `ADMIN`), que crean la cuenta y su perfil juntos.
 
 ## Resumen
 
@@ -75,16 +77,16 @@ fallo de envío no afecta la respuesta `201`.
 
 ### Errores
 
-| Código | Mensaje                                                                            | Causa                        |
-| ------ | ---------------------------------------------------------------------------------- | ---------------------------- |
-| `400`  | `El email no tiene un formato válido`                                              | Email inválido               |
-| `400`  | `La contraseña debe tener entre 8 y 72 caracteres`                                 | Contraseña inválida          |
-| `400`  | `El rol debe ser uno de: PACIENTE, PROFESIONAL, ADMIN`                             | Rol desconocido              |
-| `400`  | `El campo activo debe ser booleano`                                                | `activo` no es boolean       |
-| `400`  | `El alta de pacientes se realiza en POST /pacientes (crea el usuario y su perfil)` | `rol: "PACIENTE"`            |
-| `401`  | `Token de autorización requerido`                                                  | Falta el token               |
-| `403`  | `No tenés permisos para realizar esta acción`                                      | El token no es de un `ADMIN` |
-| `409`  | `El email ya está registrado`                                                      | El email ya existe           |
+| Código | Mensaje                                                                                  | Causa                        |
+| ------ | ---------------------------------------------------------------------------------------- | ---------------------------- |
+| `400`  | `El email no tiene un formato válido`                                                    | Email inválido               |
+| `400`  | `La contraseña debe tener entre 8 y 72 caracteres`                                       | Contraseña inválida          |
+| `400`  | `El rol debe ser uno de: PACIENTE, PROFESIONAL, ADMIN`                                   | Rol desconocido              |
+| `400`  | `El campo activo debe ser booleano`                                                      | `activo` no es boolean       |
+| `400`  | `El alta de pacientes se realiza en POST /pacientes/admin (crea el usuario y su perfil)` | `rol: "PACIENTE"`            |
+| `401`  | `Token de autorización requerido`                                                        | Falta el token               |
+| `403`  | `No tenés permisos para realizar esta acción`                                            | El token no es de un `ADMIN` |
+| `409`  | `El email ya está registrado`                                                            | El email ya existe           |
 
 ---
 

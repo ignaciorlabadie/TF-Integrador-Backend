@@ -40,6 +40,50 @@ router.post('/', verificarRecaptcha, pacienteController.crear)
 
 /**
  * @openapi
+ * /pacientes/admin:
+ *   post:
+ *     tags:
+ *       - Pacientes
+ *     summary: Da de alta un paciente desde la administración (cuenta + perfil)
+ *     description: >
+ *       Alta de pacientes hecha por un ADMIN desde el listado. Crea la cuenta
+ *       con rol PACIENTE y su perfil en una sola transacción, igual que el
+ *       registro público, pero sin reCAPTCHA porque exige un token de ADMIN.
+ *       La cuenta queda con el email sin verificar y se envía el email de
+ *       bienvenida con el link de verificación.
+ *     security:
+ *       - bearerAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             $ref: '#/components/schemas/CrearPacienteRequest'
+ *     responses:
+ *       '201':
+ *         description: Paciente creado.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Paciente'
+ *       '400':
+ *         $ref: '#/components/responses/DatosInvalidos'
+ *       '401':
+ *         $ref: '#/components/responses/NoAutenticado'
+ *       '403':
+ *         $ref: '#/components/responses/SinPermisos'
+ *       '409':
+ *         $ref: '#/components/responses/Conflicto'
+ */
+router.post(
+    '/admin',
+    verificarToken,
+    verificarRol('ADMIN'),
+    pacienteController.crear,
+)
+
+/**
+ * @openapi
  * /pacientes:
  *   get:
  *     tags:
