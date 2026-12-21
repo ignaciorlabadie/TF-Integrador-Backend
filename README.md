@@ -417,21 +417,25 @@ La documentación detallada de la API está en [`docs/`](./docs/README.md):
 El rol de una cuenta **no lo decide el cliente**: se define por el endpoint que
 se usa. Cada endpoint tiene una única semántica de rol.
 
-| Endpoint              | Acceso                 | Rol                                            | Crea                                           |
-| --------------------- | ---------------------- | ---------------------------------------------- | ---------------------------------------------- |
-| `POST /api/pacientes` | público                | `PACIENTE` (implícito)                         | `users` + `pacientes`, en una sola transacción |
-| `POST /api/usuarios`  | `Bearer` + rol `ADMIN` | `PROFESIONAL` o `ADMIN` (explícito en el body) | `users`                                        |
-| `GET /api/roles`      | público                | —                                              | — (lista los roles disponibles)                |
+| Endpoint                    | Acceso                 | Rol                                            | Crea                                           |
+| --------------------------- | ---------------------- | ---------------------------------------------- | ---------------------------------------------- |
+| `POST /api/pacientes`       | público                | `PACIENTE` (implícito)                         | `users` + `pacientes`, en una sola transacción |
+| `POST /api/pacientes/admin` | `Bearer` + rol `ADMIN` | `PACIENTE` (implícito)                         | `users` + `pacientes`, en una sola transacción |
+| `POST /api/usuarios`        | `Bearer` + rol `ADMIN` | `PROFESIONAL` o `ADMIN` (explícito en el body) | `users`                                        |
+| `GET /api/roles`            | público                | —                                              | — (lista los roles disponibles)                |
 
 Reglas principales:
 
 - El registro público es **únicamente** el de pacientes (`POST /api/pacientes`),
   que crea el usuario y su perfil juntos. Un paciente siempre tiene perfil.
+- Un administrador también puede dar de alta un paciente en
+  `POST /api/pacientes/admin`: hace lo mismo que el registro público, pero en
+  lugar de reCAPTCHA exige un token de `ADMIN`.
 - Las cuentas `PROFESIONAL` y `ADMIN` las crea un administrador autenticado
   en `POST /api/usuarios`. El body incluye `rol` y, opcionalmente, `activo: false`
   para pre-crear una cuenta inactiva.
 - Intentar dar de alta un paciente por `POST /api/usuarios` devuelve `400` con el
-  mensaje indicando que el alta de pacientes se hace en `POST /api/pacientes`.
+  mensaje indicando que el alta de pacientes se hace en `POST /api/pacientes/admin`.
 - El primer usuario `ADMIN` se crea con los seeders
   (`admin@tfi.local.com` / `Password123`).
 - La creación de usuario y perfil es atómica: si algo falla, no queda ni la
