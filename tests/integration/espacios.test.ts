@@ -72,12 +72,21 @@ describe('GET /api/espacios', () => {
         expect(espacioModel.findAll).not.toHaveBeenCalled()
     })
 
+    it('debe responder 403 a un PACIENTE', async () => {
+        const respuesta = await request(app)
+            .get('/api/espacios')
+            .set('Authorization', `Bearer ${tokenPara(1, 'PACIENTE')}`)
+
+        expect(respuesta.status).toBe(403)
+        expect(espacioModel.findAll).not.toHaveBeenCalled()
+    })
+
     it('debe responder 200 con la lista para un usuario autenticado', async () => {
         vi.mocked(espacioModel.findAll).mockResolvedValue([espacio] as never)
 
         const respuesta = await request(app)
             .get('/api/espacios')
-            .set('Authorization', `Bearer ${tokenPara(1, 'PACIENTE')}`)
+            .set('Authorization', `Bearer ${tokenPara(1, 'PROFESIONAL')}`)
 
         expect(respuesta.status).toBe(200)
         expect(respuesta.body).toHaveLength(1)
@@ -182,6 +191,15 @@ describe('GET /api/espacios/:id', () => {
         expect(espacioModel.findByPk).not.toHaveBeenCalled()
     })
 
+    it('debe responder 403 a un PACIENTE', async () => {
+        const respuesta = await request(app)
+            .get('/api/espacios/10')
+            .set('Authorization', `Bearer ${tokenPara(1, 'PACIENTE')}`)
+
+        expect(respuesta.status).toBe(403)
+        expect(espacioModel.findByPk).not.toHaveBeenCalled()
+    })
+
     it('debe responder 400 ante un ID inválido', async () => {
         const respuesta = await request(app)
             .get('/api/espacios/abc')
@@ -206,7 +224,7 @@ describe('GET /api/espacios/:id', () => {
 
         const respuesta = await request(app)
             .get('/api/espacios/10')
-            .set('Authorization', `Bearer ${tokenPara(1, 'PACIENTE')}`)
+            .set('Authorization', `Bearer ${tokenPara(1, 'PROFESIONAL')}`)
 
         expect(respuesta.status).toBe(200)
         expect(respuesta.body.id).toBe(10)
