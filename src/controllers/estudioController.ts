@@ -9,6 +9,8 @@ import {
     obtenerEstudiosPorPaciente,
     crearEstudio,
     actualizarArchivoEstudio,
+    actualizarEstudio as actualizarEstudioService,
+    eliminarEstudio as eliminarEstudioService,
 } from '../services/estudioService.js'
 import { verificarAccesoEstudio } from '../services/accesoService.js'
 import { pacienteService } from '../services/pacienteService.js'
@@ -166,4 +168,46 @@ export async function obtenerArchivo(req: Request, res: Response) {
     const { url, expiresIn } = await crearUrlFirmada(estudio.archivoURL)
 
     return res.status(200).json({ url, expiresIn })
+}
+
+export async function actualizarEstudio(req: Request, res: Response) {
+    const id = validarId(req.params.id)
+
+    const estudio = await buscarEstudioPorId(id)
+
+    if (!estudio) {
+        throw new AppError(404, 'Estudio no encontrado')
+    }
+
+    await verificarAccesoEstudio(req, estudio)
+
+    const { tipo, fecha, descripcion } = req.body as {
+        tipo?: string
+        fecha?: string
+        descripcion?: string
+    }
+
+    const actualizado = await actualizarEstudioService(id, {
+        ...(tipo !== undefined ? { tipo } : {}),
+        ...(fecha !== undefined ? { fecha } : {}),
+        ...(descripcion !== undefined ? { descripcion } : {}),
+    })
+
+    return res.status(200).json(actualizado)
+}
+
+export async function eliminarEstudio(req: Request, res: Response) {
+    const id = validarId(req.params.id)
+
+    const estudio = await buscarEstudioPorId(id)
+
+    if (!estudio) {
+        throw new AppError(404, 'Estudio no encontrado')
+    }
+
+    await verificarAccesoEstudio(req, estudio)
+
+    await eliminarEstudioService(id)
+
+    return res.status(200).json({ mensaje: 'Estudio eliminado' })
 }

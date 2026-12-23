@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express'
+import type { EstadoAutorizacionEstudio } from '../types/EstadoAutorizacionEstudio.js'
 
 import {
     listarAutorizaciones,
@@ -7,6 +8,8 @@ import {
     autorizarProfesionalService,
     revocarProfesionalService,
     verificarVigenciaService,
+    actualizarAutorizacion as actualizarAutorizacionService,
+    eliminarAutorizacion as eliminarAutorizacionService,
 } from '../services/autorizacionEstudioService.js'
 import {
     verificarAccesoAutorizacion,
@@ -154,4 +157,53 @@ export async function verificarVigencia(req: Request, res: Response) {
     }
 
     return res.status(200).json(vigencia)
+}
+
+export async function actualizarAutorizacion(req: Request, res: Response) {
+    const id = validarId(req.params.id)
+
+    const autorizacionExistente = await buscarAutorizacionPorId(id)
+
+    if (!autorizacionExistente) {
+        throw new AppError(404, 'Autorización no encontrada')
+    }
+
+    if (req.usuario?.rol === 'PACIENTE') {
+        await verificarAccesoAutorizacion(req, autorizacionExistente)
+    }
+
+    const { fechaAutorizacion, fechaVencimiento, estado, profesionalId } =
+        req.body as {
+            fechaAutorizacion?: string
+            fechaVencimiento?: string
+            estado?: EstadoAutorizacionEstudio
+            profesionalId?: number
+        }
+
+    const actualizada = await actualizarAutorizacionService(id, {
+        ...(fechaAutorizacion !== undefined ? { fechaAutorizacion } : {}),
+        ...(fechaVencimiento !== undefined ? { fechaVencimiento } : {}),
+        ...(estado !== undefined ? { estado } : {}),
+        ...(profesionalId !== undefined ? { profesionalId } : {}),
+    })
+
+    return res.status(200).json(actualizada)
+}
+
+export async function eliminarAutorizacion(req: Request, res: Response) {
+    const id = validarId(req.params.id)
+
+    const autorizacionExistente = await buscarAutorizacionPorId(id)
+
+    if (!autorizacionExistente) {
+        throw new AppError(404, 'Autorización no encontrada')
+    }
+
+    if (req.usuario?.rol === 'PACIENTE') {
+        await verificarAccesoAutorizacion(req, autorizacionExistente)
+    }
+
+    await eliminarAutorizacionService(id)
+
+    return res.status(200).json({ mensaje: 'Autorización eliminada' })
 }

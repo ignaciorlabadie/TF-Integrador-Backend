@@ -5,6 +5,8 @@ import {
     crearAutorizacion,
     revocarAutorizacion,
     verificarVigencia,
+    actualizarAutorizacion,
+    eliminarAutorizacion,
 } from '../controllers/autorizacionEstudioController.js'
 import { verificarToken } from '../middlewares/authMiddleware.js'
 import { verificarRol } from '../middlewares/rolMiddleware.js'
@@ -232,6 +234,100 @@ router.patch(
     verificarToken,
     verificarRol('ADMIN', 'PROFESIONAL', 'PACIENTE'),
     revocarAutorizacion,
+)
+
+/**
+ * @openapi
+ * /autorizacionestudios/{id}:
+ *   put:
+ *     tags:
+ *       - Autorizaciones de estudio
+ *     summary: Actualiza una autorización de estudio
+ *     description: >
+ *       ADMIN o PACIENTE (solo sus propias autorizaciones). Se pueden editar
+ *       fechaAutorizacion, fechaVencimiento, estado y profesionalId.
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - name: id
+ *         in: path
+ *         required: true
+ *         description: ID numérico de la autorización.
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               fechaAutorizacion:
+ *                 type: string
+ *               fechaVencimiento:
+ *                 type: string
+ *               estado:
+ *                 type: string
+ *               profesionalId:
+ *                 type: integer
+ *     responses:
+ *       '200':
+ *         description: Autorización actualizada.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/AutorizacionEstudio'
+ *       '400':
+ *         $ref: '#/components/responses/DatosInvalidos'
+ *       '401':
+ *         $ref: '#/components/responses/NoAutenticado'
+ *       '403':
+ *         $ref: '#/components/responses/SinPermisos'
+ *       '404':
+ *         $ref: '#/components/responses/NoEncontrado'
+ */
+router.put(
+    '/:id',
+    verificarToken,
+    verificarRol('ADMIN', 'PACIENTE'),
+    actualizarAutorizacion,
+)
+
+/**
+ * @openapi
+ * /autorizacionestudios/{id}:
+ *   delete:
+ *     tags:
+ *       - Autorizaciones de estudio
+ *     summary: Elimina una autorización de estudio
+ *     description: >
+ *       ADMIN o PACIENTE (solo sus propias autorizaciones).
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - name: id
+ *         in: path
+ *         required: true
+ *         description: ID numérico de la autorización.
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *     responses:
+ *       '200':
+ *         description: Autorización eliminada.
+ *       '401':
+ *         $ref: '#/components/responses/NoAutenticado'
+ *       '403':
+ *         $ref: '#/components/responses/SinPermisos'
+ *       '404':
+ *         $ref: '#/components/responses/NoEncontrado'
+ */
+router.delete(
+    '/:id',
+    verificarToken,
+    verificarRol('ADMIN', 'PACIENTE'),
+    eliminarAutorizacion,
 )
 
 export default router

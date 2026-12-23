@@ -1,8 +1,10 @@
 import { Op, cast, col, fn, where as condicion } from 'sequelize'
 import type { WhereOptions } from 'sequelize'
 import { AutorizacionEstudio, Estudio, Profesional } from '../models/index.js'
+import type { EstadoAutorizacionEstudio } from '../types/EstadoAutorizacionEstudio.js'
 import { AppError } from '../errors/AppError.js'
 import { esNumeroEntero, patronContiene } from '../utils/busqueda.js'
+import { esFechaValida } from '../utils/validacion.js'
 
 export async function autorizarProfesionalService(data: {
     estudioId: number
@@ -65,6 +67,90 @@ export async function verificarVigenciaService(id: number) {
         estaVigente: autorizacion.estaVigente(),
         estaVencida: autorizacion.estaVencida(),
     }
+}
+
+export async function actualizarAutorizacion(
+    id: number,
+    data: {
+        fechaAutorizacion?: string
+        fechaVencimiento?: string
+        estado?: EstadoAutorizacionEstudio
+        profesionalId?: number
+    },
+) {
+    const autorizacion = await AutorizacionEstudio.findByPk(id)
+    if (!autorizacion) {
+        throw new AppError(404, 'Autorización no encontrada')
+    }
+
+    const fechaAutorizacion =
+        data.fechaAutorizacion ?? autorizacion.fechaAutorizacion
+    const fechaVencimiento =
+        data.fechaVencimiento ?? autorizacion.fechaVencimiento
+
+    if (
+        typeof fechaAutorizacion !== 'string' ||
+        !esFechaValida(fechaAutorizacion)
+    ) {
+        throw new AppError(
+            400,
+            'La fecha de autorización debe tener el formato YYYY-MM-DD',
+        )
+    }
+
+    if (
+        typeof fechaVencimiento !== 'string' ||
+        !esFechaValida(fechaVencimiento)
+    ) {
+        throw new AppError(
+            400,
+            'La fecha de vencimiento debe tener el formato YYYY-MM-DD',
+        )
+    }
+
+    if (fechaVencimiento < fechaAutorizacion) {
+        throw new AppError(
+            400,
+            'La fecha de vencimiento no puede ser anterior a la fecha de autorización',
+        )
+    }
+
+    const actualizacion: Record<string, unknown> = {}
+
+    if (data.fechaAutorizacion !== undefined) {
+        actualizacion.fechaAutorizacion = data.fechaAutorizacion
+    }
+
+    if (data.fechaVencimiento !== undefined) {
+        actualizacion.fechaVencimiento = data.fechaVencimiento
+    }
+
+    if (data.estado !== undefined) {
+        actualizacion.estado = data.estado
+    }
+
+    if (data.profesionalId !== undefined) {
+        const idProfesional =
+            typeof data.profesionalId === 'string'
+                ? Number(data.profesionalId)
+                : data.profesionalId
+        const profesional = await Profesional.findByPk(idProfesional)
+        if (!profesional) {
+            throw new AppError(404, 'Profesional no encontrado')
+        }
+        actualizacion.profesionalId = idProfesional
+    }
+
+    return await autorizacion.update(actualizacion)
+}
+
+export async function eliminarAutorizacion(id: number) {
+    const autorizacion = await AutorizacionEstudio.findByPk(id)
+    if (!autorizacion) {
+        throw new AppError(404, 'Autorización no encontrada')
+    }
+
+    return await autorizacion.destroy()
 }
 const ATRIBUTOS_ESTUDIO_LISTADO = ['id', 'tipo']
 const ATRIBUTOS_PROFESIONAL = ['id', 'nombre', 'apellido', 'especialidad']
