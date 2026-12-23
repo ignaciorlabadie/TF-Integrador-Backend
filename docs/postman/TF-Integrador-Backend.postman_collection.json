@@ -13579,9 +13579,17 @@
                         "url": {
                             "raw": "{{baseUrl}}/api/estudios",
                             "host": ["{{baseUrl}}"],
-                            "path": ["api", "estudios"]
+                            "path": ["api", "estudios"],
+                            "query": [
+                                {
+                                    "key": "busqueda",
+                                    "value": "radiografia",
+                                    "description": "Opcional, hasta 100 caracteres. Busca en tipo, descripción, fecha (AAAA-MM-DD) y nombre/apellido del paciente; un número también busca por id del estudio o del paciente.",
+                                    "disabled": true
+                                }
+                            ]
                         },
-                        "description": "Lista todos los estudios\n\nSolo ADMIN o PROFESIONAL. Ordenados por fecha descendente.\n\nRequiere `Authorization: Bearer {{token}}`."
+                        "description": "Lista todos los estudios\n\nSolo ADMIN o PROFESIONAL. Ordenados por fecha descendente.\n\nAcepta `?busqueda=` (ver parámetros).\n\nRequiere `Authorization: Bearer {{token}}`."
                     },
                     "response": [
                         {
@@ -13611,7 +13619,44 @@
                                 }
                             ],
                             "cookie": [],
-                            "body": "[\n  {\n    \"id\": 1,\n    \"pacienteId\": 4,\n    \"tipo\": \"Radiografía de tórax\",\n    \"fecha\": \"2026-11-20\",\n    \"descripcion\": \"Control postoperatorio\",\n    \"archivoURL\": \"estudios/4/archivo.pdf\",\n    \"createdAt\": \"2026-10-10T12:00:00.000Z\",\n    \"updatedAt\": \"2026-10-10T12:00:00.000Z\",\n    \"paciente\": {\n      \"id\": 1,\n      \"nombre\": \"Juan\",\n      \"apellido\": \"Perez\",\n      \"dni\": \"30111222\"\n    }\n  }\n]"
+                            "body": "[\n  {\n    \"id\": 1,\n    \"pacienteId\": 4,\n    \"tipo\": \"Radiografía de tórax\",\n    \"fecha\": \"2026-11-20\",\n    \"descripcion\": \"Control postoperatorio\",\n    \"archivoURL\": \"estudios/4/archivo.pdf\",\n    \"createdAt\": \"2026-10-10T12:00:00.000Z\",\n    \"updatedAt\": \"2026-10-10T12:00:00.000Z\",\n    \"paciente\": {\n      \"id\": 1,\n      \"nombre\": \"Juan\",\n      \"apellido\": \"Perez\"\n    }\n  }\n]"
+                        },
+                        {
+                            "name": "400 Bad Request",
+                            "originalRequest": {
+                                "method": "GET",
+                                "header": [
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json"
+                                    }
+                                ],
+                                "url": {
+                                    "raw": "{{baseUrl}}/api/estudios",
+                                    "host": ["{{baseUrl}}"],
+                                    "path": ["api", "estudios"],
+                                    "query": [
+                                        {
+                                            "key": "busqueda",
+                                            "value": "radiografia",
+                                            "description": "Opcional, hasta 100 caracteres. Busca en tipo, descripción, fecha (AAAA-MM-DD) y nombre/apellido del paciente; un número también busca por id del estudio o del paciente.",
+                                            "disabled": true
+                                        }
+                                    ]
+                                },
+                                "description": "Lista todos los estudios\n\nSolo ADMIN o PROFESIONAL. Ordenados por fecha descendente.\n\nAcepta `?busqueda=` (ver parámetros).\n\nRequiere `Authorization: Bearer {{token}}`."
+                            },
+                            "status": "Bad Request",
+                            "code": 400,
+                            "_postman_previewlanguage": "json",
+                            "header": [
+                                {
+                                    "key": "Content-Type",
+                                    "value": "application/json"
+                                }
+                            ],
+                            "cookie": [],
+                            "body": "{\n  \"mensaje\": \"La búsqueda debe ser un texto de hasta 100 caracteres\"\n}"
                         },
                         {
                             "name": "401 Unauthorized",
@@ -14228,9 +14273,17 @@
                                 "estudios",
                                 "paciente",
                                 "{{pacienteId}}"
+                            ],
+                            "query": [
+                                {
+                                    "key": "busqueda",
+                                    "value": "hemograma",
+                                    "description": "Opcional, hasta 100 caracteres. Busca en tipo, descripción y fecha (AAAA-MM-DD) de los estudios del paciente; un número también busca por id del estudio.",
+                                    "disabled": true
+                                }
                             ]
                         },
-                        "description": "Lista los estudios de un paciente\n\nADMIN o PACIENTE. Los pacientes ven siempre sus propios estudios; el ID de la ruta se ignora para ese rol. Incluye solo las autorizaciones disponibles y no vencidas.\n\nRequiere `Authorization: Bearer {{token}}`."
+                        "description": "Lista los estudios de un paciente\n\nADMIN o PACIENTE. Los pacientes ven siempre sus propios estudios; el ID de la ruta se ignora para ese rol. Incluye solo las autorizaciones disponibles y no vencidas.\n\nAcepta `?busqueda=` (ver parámetros).\n\nRequiere `Authorization: Bearer {{token}}`."
                     },
                     "response": [
                         {
@@ -14265,7 +14318,7 @@
                                 }
                             ],
                             "cookie": [],
-                            "body": "[\n  {\n    \"id\": 1,\n    \"pacienteId\": 4,\n    \"tipo\": \"Radiografía de tórax\",\n    \"fecha\": \"2026-11-20\",\n    \"descripcion\": \"Control postoperatorio\",\n    \"archivoURL\": \"estudios/4/archivo.pdf\",\n    \"createdAt\": \"2026-10-10T12:00:00.000Z\",\n    \"updatedAt\": \"2026-10-10T12:00:00.000Z\",\n    \"paciente\": {\n      \"id\": 1,\n      \"nombre\": \"Juan\",\n      \"apellido\": \"Perez\",\n      \"dni\": \"30111222\"\n    },\n    \"autorizaciones\": [\n      {\n        \"id\": 1,\n        \"estudioId\": 5,\n        \"profesionalId\": 2,\n        \"fechaAutorizacion\": \"2026-11-20\",\n        \"fechaVencimiento\": \"2026-11-20\",\n        \"estado\": \"DISPONIBLE\",\n        \"estudio\": {\n          \"id\": 1,\n          \"tipo\": \"Radiografía\"\n        },\n        \"profesional\": {\n          \"id\": 1,\n          \"nombre\": \"Ana\",\n          \"apellido\": \"Gómez\",\n          \"especialidad\": \"Cardiología\"\n        },\n        \"createdAt\": \"2026-10-10T12:00:00.000Z\",\n        \"updatedAt\": \"2026-10-10T12:00:00.000Z\"\n      }\n    ]\n  }\n]"
+                            "body": "[\n  {\n    \"id\": 1,\n    \"pacienteId\": 4,\n    \"tipo\": \"Radiografía de tórax\",\n    \"fecha\": \"2026-11-20\",\n    \"descripcion\": \"Control postoperatorio\",\n    \"archivoURL\": \"estudios/4/archivo.pdf\",\n    \"createdAt\": \"2026-10-10T12:00:00.000Z\",\n    \"updatedAt\": \"2026-10-10T12:00:00.000Z\",\n    \"autorizaciones\": [\n      {\n        \"id\": 1,\n        \"estudioId\": 1,\n        \"profesionalId\": 2,\n        \"fechaAutorizacion\": \"2026-11-20\",\n        \"fechaVencimiento\": \"2026-11-20\",\n        \"estado\": \"DISPONIBLE\",\n        \"profesional\": {\n          \"id\": 1,\n          \"nombre\": \"Ana\",\n          \"apellido\": \"Gómez\",\n          \"especialidad\": \"Cardiología\"\n        },\n        \"createdAt\": \"2026-10-10T12:00:00.000Z\",\n        \"updatedAt\": \"2026-10-10T12:00:00.000Z\"\n      }\n    ]\n  }\n]"
                         },
                         {
                             "name": "400 Bad Request",
@@ -14285,9 +14338,17 @@
                                         "estudios",
                                         "paciente",
                                         "{{pacienteId}}"
+                                    ],
+                                    "query": [
+                                        {
+                                            "key": "busqueda",
+                                            "value": "hemograma",
+                                            "description": "Opcional, hasta 100 caracteres. Busca en tipo, descripción y fecha (AAAA-MM-DD) de los estudios del paciente; un número también busca por id del estudio.",
+                                            "disabled": true
+                                        }
                                     ]
                                 },
-                                "description": "Lista los estudios de un paciente\n\nADMIN o PACIENTE. Los pacientes ven siempre sus propios estudios; el ID de la ruta se ignora para ese rol. Incluye solo las autorizaciones disponibles y no vencidas.\n\nRequiere `Authorization: Bearer {{token}}`."
+                                "description": "Lista los estudios de un paciente\n\nADMIN o PACIENTE. Los pacientes ven siempre sus propios estudios; el ID de la ruta se ignora para ese rol. Incluye solo las autorizaciones disponibles y no vencidas.\n\nAcepta `?busqueda=` (ver parámetros).\n\nRequiere `Authorization: Bearer {{token}}`."
                             },
                             "status": "Bad Request",
                             "code": 400,
@@ -14886,9 +14947,17 @@
                         "url": {
                             "raw": "{{baseUrl}}/api/autorizacionestudios",
                             "host": ["{{baseUrl}}"],
-                            "path": ["api", "autorizacionestudios"]
+                            "path": ["api", "autorizacionestudios"],
+                            "query": [
+                                {
+                                    "key": "busqueda",
+                                    "value": "gomez",
+                                    "description": "Opcional, hasta 100 caracteres. Busca en estado, fechas de autorización y vencimiento (AAAA-MM-DD), tipo del estudio y nombre/apellido del profesional; un número también busca por id de la autorización o del estudio.",
+                                    "disabled": true
+                                }
+                            ]
                         },
-                        "description": "Lista las autorizaciones de estudio\n\nADMIN o PROFESIONAL ven todas. PACIENTE solo las autorizaciones de sus propios estudios.\n\nRequiere `Authorization: Bearer {{token}}`."
+                        "description": "Lista las autorizaciones de estudio\n\nADMIN o PROFESIONAL ven todas. PACIENTE solo las autorizaciones de sus propios estudios.\n\nAcepta `?busqueda=` (ver parámetros).\n\nRequiere `Authorization: Bearer {{token}}`."
                     },
                     "response": [
                         {
@@ -14919,6 +14988,43 @@
                             ],
                             "cookie": [],
                             "body": "[\n  {\n    \"id\": 1,\n    \"estudioId\": 5,\n    \"profesionalId\": 2,\n    \"fechaAutorizacion\": \"2026-11-20\",\n    \"fechaVencimiento\": \"2026-11-20\",\n    \"estado\": \"DISPONIBLE\",\n    \"estudio\": {\n      \"id\": 1,\n      \"tipo\": \"Radiografía\"\n    },\n    \"profesional\": {\n      \"id\": 1,\n      \"nombre\": \"Ana\",\n      \"apellido\": \"Gómez\",\n      \"especialidad\": \"Cardiología\"\n    },\n    \"createdAt\": \"2026-10-10T12:00:00.000Z\",\n    \"updatedAt\": \"2026-10-10T12:00:00.000Z\"\n  }\n]"
+                        },
+                        {
+                            "name": "400 Bad Request",
+                            "originalRequest": {
+                                "method": "GET",
+                                "header": [
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json"
+                                    }
+                                ],
+                                "url": {
+                                    "raw": "{{baseUrl}}/api/autorizacionestudios",
+                                    "host": ["{{baseUrl}}"],
+                                    "path": ["api", "autorizacionestudios"],
+                                    "query": [
+                                        {
+                                            "key": "busqueda",
+                                            "value": "gomez",
+                                            "description": "Opcional, hasta 100 caracteres. Busca en estado, fechas de autorización y vencimiento (AAAA-MM-DD), tipo del estudio y nombre/apellido del profesional; un número también busca por id de la autorización o del estudio.",
+                                            "disabled": true
+                                        }
+                                    ]
+                                },
+                                "description": "Lista las autorizaciones de estudio\n\nADMIN o PROFESIONAL ven todas. PACIENTE solo las autorizaciones de sus propios estudios.\n\nAcepta `?busqueda=` (ver parámetros).\n\nRequiere `Authorization: Bearer {{token}}`."
+                            },
+                            "status": "Bad Request",
+                            "code": 400,
+                            "_postman_previewlanguage": "json",
+                            "header": [
+                                {
+                                    "key": "Content-Type",
+                                    "value": "application/json"
+                                }
+                            ],
+                            "cookie": [],
+                            "body": "{\n  \"mensaje\": \"La búsqueda debe ser un texto de hasta 100 caracteres\"\n}"
                         },
                         {
                             "name": "401 Unauthorized",

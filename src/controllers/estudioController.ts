@@ -15,13 +15,15 @@ import { pacienteService } from '../services/pacienteService.js'
 import { AppError } from '../errors/AppError.js'
 import { esFechaValida } from '../utils/validacion.js'
 import { validarId } from '../utils/validarId.js'
+import { normalizarBusqueda } from '../utils/busqueda.js'
 
 interface MulterRequest extends Request {
     file?: Express.Multer.File
 }
 
-export async function obtenerEstudios(_req: Request, res: Response) {
-    const estudios = await listarEstudios()
+export async function obtenerEstudios(req: Request, res: Response) {
+    const busqueda = normalizarBusqueda(req.query.busqueda)
+    const estudios = await listarEstudios(busqueda)
     return res.status(200).json(estudios)
 }
 
@@ -40,6 +42,7 @@ export async function obtenerEstudioPorId(req: Request, res: Response) {
 }
 
 export async function obtenerEstudiosPaciente(req: Request, res: Response) {
+    const busqueda = normalizarBusqueda(req.query.busqueda)
     let pacienteId: number
 
     if (req.usuario?.rol === 'PACIENTE') {
@@ -56,7 +59,7 @@ export async function obtenerEstudiosPaciente(req: Request, res: Response) {
         pacienteId = validarId(req.params.pacienteId, 'ID del paciente')
     }
 
-    const estudios = await obtenerEstudiosPorPaciente(pacienteId)
+    const estudios = await obtenerEstudiosPorPaciente(pacienteId, busqueda)
 
     return res.status(200).json(estudios)
 }

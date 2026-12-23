@@ -20,9 +20,23 @@ const router = Router()
  *     summary: Lista las autorizaciones de estudio
  *     description: >
  *       ADMIN o PROFESIONAL ven todas. PACIENTE solo las autorizaciones de sus
- *       propios estudios.
+ *       propios estudios. Ordenadas por id; cada una incluye su estudio (id y
+ *       tipo) y los datos públicos del profesional.
  *     security:
  *       - bearerAuth: []
+ *     parameters:
+ *       - name: busqueda
+ *         in: query
+ *         required: false
+ *         description: >-
+ *           Texto a buscar (sin distinguir mayúsculas) en estado, fechas de
+ *           autorización y vencimiento (AAAA-MM-DD), tipo del estudio o nombre
+ *           y apellido del profesional. Si es un número, también busca por id
+ *           de la autorización o del estudio.
+ *         schema:
+ *           type: string
+ *           maxLength: 100
+ *           example: gomez
  *     responses:
  *       '200':
  *         description: Listado de autorizaciones.
@@ -32,6 +46,8 @@ const router = Router()
  *               type: array
  *               items:
  *                 $ref: '#/components/schemas/AutorizacionEstudio'
+ *       '400':
+ *         $ref: '#/components/responses/DatosInvalidos'
  *       '401':
  *         $ref: '#/components/responses/NoAutenticado'
  *       '403':

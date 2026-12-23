@@ -20,9 +20,23 @@ const router = Router()
  *     tags:
  *       - Estudios
  *     summary: Lista todos los estudios
- *     description: Solo ADMIN o PROFESIONAL. Ordenados por fecha descendente.
+ *     description: >
+ *       Solo ADMIN o PROFESIONAL. Ordenados por fecha descendente. Cada estudio
+ *       incluye su paciente (id, nombre y apellido).
  *     security:
  *       - bearerAuth: []
+ *     parameters:
+ *       - name: busqueda
+ *         in: query
+ *         required: false
+ *         description: >-
+ *           Texto a buscar (sin distinguir mayúsculas) en tipo, descripción,
+ *           fecha (AAAA-MM-DD) o nombre y apellido del paciente. Si es un
+ *           número, también busca por id del estudio o del paciente.
+ *         schema:
+ *           type: string
+ *           maxLength: 100
+ *           example: radiografia
  *     responses:
  *       '200':
  *         description: Listado de estudios.
@@ -32,6 +46,8 @@ const router = Router()
  *               type: array
  *               items:
  *                 $ref: '#/components/schemas/Estudio'
+ *       '400':
+ *         $ref: '#/components/responses/DatosInvalidos'
  *       '401':
  *         $ref: '#/components/responses/NoAutenticado'
  *       '403':
@@ -109,6 +125,17 @@ router.get(
  *         schema:
  *           type: integer
  *           minimum: 1
+ *       - name: busqueda
+ *         in: query
+ *         required: false
+ *         description: >-
+ *           Texto a buscar (sin distinguir mayúsculas) en tipo, descripción o
+ *           fecha (AAAA-MM-DD) de los estudios del paciente. Si es un número,
+ *           también busca por id del estudio.
+ *         schema:
+ *           type: string
+ *           maxLength: 100
+ *           example: hemograma
  *     responses:
  *       '200':
  *         description: Estudios del paciente.

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import request from 'supertest'
 import jwt from 'jsonwebtoken'
+import { Op } from 'sequelize'
 
 vi.mock('../../src/models/index.js', async () => {
     const mocks = await import('../helpers/mocksModelos.js')
@@ -71,6 +72,63 @@ describe('GET /api/autorizacionestudios', () => {
 
         expect(respuesta.status).toBe(200)
         expect(respuesta.body).toEqual([{ id: 1 }, { id: 2 }])
+    })
+
+    it('debe filtrar en el backend con el parámetro busqueda', async () => {
+        vi.mocked(autorizacionEstudioModel.findAll).mockResolvedValue([])
+
+        const respuesta = await request(app)
+            .get('/api/autorizacionestudios')
+            .query({ busqueda: 'gomez' })
+            .set('Authorization', auth('ADMIN'))
+
+        expect(respuesta.status).toBe(200)
+        expect(autorizacionEstudioModel.findAll).toHaveBeenCalledWith(
+            expect.objectContaining({
+                where: {
+                    [Op.or]: expect.arrayContaining([
+                        { '$profesional.apellido$': { [Op.iLike]: '%gomez%' } },
+                    ]),
+                },
+            }),
+        )
+    })
+
+    it('debe limitar la búsqueda de un paciente a sus propios estudios', async () => {
+        vi.mocked(pacienteModel.findOne).mockResolvedValue({ id: 5 } as never)
+        vi.mocked(autorizacionEstudioModel.findAll).mockResolvedValue([])
+
+        const respuesta = await request(app)
+            .get('/api/autorizacionestudios')
+            .query({ busqueda: 'eco' })
+            .set('Authorization', auth('PACIENTE'))
+
+        expect(respuesta.status).toBe(200)
+        expect(autorizacionEstudioModel.findAll).toHaveBeenCalledWith(
+            expect.objectContaining({
+                include: expect.arrayContaining([
+                    expect.objectContaining({
+                        as: 'estudio',
+                        where: { pacienteId: 5 },
+                        required: true,
+                    }),
+                ]),
+                where: {
+                    [Op.or]: expect.arrayContaining([
+                        { '$estudio.tipo$': { [Op.iLike]: '%eco%' } },
+                    ]),
+                },
+            }),
+        )
+    })
+
+    it('debe responder 400 si la búsqueda no es un texto', async () => {
+        const respuesta = await request(app)
+            .get('/api/autorizacionestudios?busqueda=a&busqueda=b')
+            .set('Authorization', auth('ADMIN'))
+
+        expect(respuesta.status).toBe(400)
+        expect(autorizacionEstudioModel.findAll).not.toHaveBeenCalled()
     })
 })
 

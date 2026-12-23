@@ -87,8 +87,8 @@ const pacienteSchema = {
 const pacienteResumenSchema = {
     type: 'object',
     description:
-        'Vista reducida del paciente incluida en el detalle de un estudio.',
-    required: ['id', 'nombre', 'apellido', 'dni'],
+        'Vista reducida del paciente incluida en el detalle de un estudio. En el listado de estudios no incluye el DNI.',
+    required: ['id', 'nombre', 'apellido'],
     properties: {
         id: { type: 'integer', example: 1 },
         nombre: { type: 'string', example: 'Juan' },
@@ -1037,7 +1037,8 @@ const autorizacionEstudioSchema = {
         },
         estudio: {
             type: 'object',
-            description: 'Estudio autorizado, incluido en el detalle.',
+            description:
+                'Estudio autorizado, incluido en el detalle y en el listado.',
             properties: {
                 id: idEntero,
                 tipo: { type: 'string', example: 'Radiografía' },
@@ -1045,7 +1046,8 @@ const autorizacionEstudioSchema = {
         },
         profesional: {
             type: 'object',
-            description: 'Profesional autorizado, incluido en el detalle.',
+            description:
+                'Profesional autorizado, incluido en el detalle y en el listado.',
             properties: {
                 id: idEntero,
                 nombre: { type: 'string', example: 'Ana' },

@@ -56,7 +56,17 @@ archivo.
 
 ## GET /api/estudios
 
-Devuelve `200` con todos los estudios ordenados por fecha descendente.
+Devuelve `200` con todos los estudios ordenados por fecha descendente. Cada
+estudio incluye su `paciente` (`id`, `nombre`, `apellido`).
+
+| Parámetro  | Tipo   | Descripción                                                                                                                                                                                        |
+| ---------- | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `busqueda` | string | Opcional, hasta 100 caracteres. Busca (sin distinguir mayúsculas) en `tipo`, `descripcion`, `fecha` (`AAAA-MM-DD`) y nombre/apellido del paciente. Si es numérico, también por `id` y `pacienteId` |
+
+El frontend la usa con un debounce de 300 ms, para no consultar la base en cada
+tecla. Ejemplo: `GET /api/estudios?busqueda=radiografia`. Responde `400` con
+`La búsqueda debe ser un texto de hasta 100 caracteres` si `busqueda` está
+repetida o es demasiado larga.
 
 ## GET /api/estudios/:id
 
@@ -72,6 +82,10 @@ con estado `DISPONIBLE` y `fechaVencimiento` no pasada. Responde `404` si el
 paciente no existe. Cuando quien consulta es un `PACIENTE`, el `pacienteId` de
 la ruta se ignora y se usa su perfil del token, por lo que no puede listar
 estudios de otros pacientes.
+
+Acepta el mismo parámetro `busqueda` que `GET /api/estudios`, aplicado solo a
+los estudios de ese paciente: busca en `tipo`, `descripcion` y `fecha`, y por
+`id` si es numérico.
 
 ## PUT /api/estudios/:id/archivo
 
