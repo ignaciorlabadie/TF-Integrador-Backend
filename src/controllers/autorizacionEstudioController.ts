@@ -18,8 +18,10 @@ import { pacienteService } from '../services/pacienteService.js'
 import { AppError } from '../errors/AppError.js'
 import { esFechaValida } from '../utils/validacion.js'
 import { validarId } from '../utils/validarId.js'
+import { normalizarBusqueda } from '../utils/busqueda.js'
 
 export async function obtenerAutorizaciones(req: Request, res: Response) {
+    const busqueda = normalizarBusqueda(req.query.busqueda)
     let autorizaciones
 
     if (req.usuario?.rol === 'PACIENTE') {
@@ -31,9 +33,12 @@ export async function obtenerAutorizaciones(req: Request, res: Response) {
             throw new AppError(404, 'Paciente no encontrado')
         }
 
-        autorizaciones = await listarAutorizacionesPorPaciente(paciente.id)
+        autorizaciones = await listarAutorizacionesPorPaciente(
+            paciente.id,
+            busqueda,
+        )
     } else {
-        autorizaciones = await listarAutorizaciones()
+        autorizaciones = await listarAutorizaciones(busqueda)
     }
 
     return res.status(200).json(autorizaciones)

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import request from 'supertest'
 import jwt from 'jsonwebtoken'
+import { Op } from 'sequelize'
 
 vi.mock('../../src/models/index.js', async () => {
     const mocks = await import('../helpers/mocksModelos.js')
@@ -100,9 +101,47 @@ describe('GET /api/estudios', () => {
 
         expect(respuesta.status).toBe(200)
         expect(respuesta.body).toEqual([estudioExistente])
-        expect(estudioModel.findAll).toHaveBeenCalledWith({
-            order: [['fecha', 'DESC']],
+        expect(estudioModel.findAll).toHaveBeenCalledWith(
+            expect.objectContaining({
+                order: [['fecha', 'DESC']],
+            }),
+        )
+        expect(estudioModel.findAll).toHaveBeenCalledWith(
+            expect.not.objectContaining({ where: expect.anything() }),
+        )
+    })
+
+    it('debe filtrar en el backend con el parámetro busqueda', async () => {
+        vi.mocked(estudioModel.findAll).mockResolvedValue([])
+
+        const respuesta = await request(app)
+            .get('/api/estudios')
+            .query({ busqueda: '  radio  ' })
+            .set(autenticado('ADMIN', 99))
+
+        expect(respuesta.status).toBe(200)
+        expect(estudioModel.findAll).toHaveBeenCalledWith(
+            expect.objectContaining({
+                where: {
+                    [Op.or]: expect.arrayContaining([
+                        { tipo: { [Op.iLike]: '%radio%' } },
+                    ]),
+                },
+            }),
+        )
+    })
+
+    it('debe responder 400 si la búsqueda supera los 100 caracteres', async () => {
+        const respuesta = await request(app)
+            .get('/api/estudios')
+            .query({ busqueda: 'a'.repeat(101) })
+            .set(autenticado('ADMIN', 99))
+
+        expect(respuesta.status).toBe(400)
+        expect(respuesta.body).toEqual({
+            mensaje: 'La búsqueda debe ser un texto de hasta 100 caracteres',
         })
+        expect(estudioModel.findAll).not.toHaveBeenCalled()
     })
 
     it('debe listar los estudios como profesional', async () => {
@@ -196,6 +235,35 @@ describe('GET /api/estudios/paciente/:pacienteId', () => {
             expect.objectContaining({
                 where: { pacienteId: 5 },
                 order: [['fecha', 'DESC']],
+            }),
+        )
+    })
+
+    it('debe combinar el paciente con el parámetro busqueda', async () => {
+        vi.mocked(pacienteModel.findOne).mockResolvedValue({ id: 5 } as never)
+        vi.mocked(pacienteModel.findByPk).mockResolvedValue({
+            id: 5,
+        } as never)
+        vi.mocked(estudioModel.findAll).mockResolvedValue([])
+
+        const respuesta = await request(app)
+            .get('/api/estudios/paciente/5')
+            .query({ busqueda: 'sangre' })
+            .set(autenticado('PACIENTE', 1))
+
+        expect(respuesta.status).toBe(200)
+        expect(estudioModel.findAll).toHaveBeenCalledWith(
+            expect.objectContaining({
+                where: {
+                    [Op.and]: [
+                        { pacienteId: 5 },
+                        {
+                            [Op.or]: expect.arrayContaining([
+                                { tipo: { [Op.iLike]: '%sangre%' } },
+                            ]),
+                        },
+                    ],
+                },
             }),
         )
     })

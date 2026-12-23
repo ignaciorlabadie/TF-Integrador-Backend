@@ -57,8 +57,19 @@ Devuelve `201` con `estado: "DISPONIBLE"`.
 
 ## GET /api/autorizacionestudios
 
-Devuelve `200` con el listado de autorizaciones. Para `PACIENTE`, solo se
-incluyen las autorizaciones de sus estudios.
+Devuelve `200` con el listado de autorizaciones ordenado por `id`, incluyendo
+`estudio` (`id`, `tipo`) y `profesional` (`id`, `nombre`, `apellido`,
+`especialidad`). Para `PACIENTE`, solo se incluyen las autorizaciones de sus
+estudios.
+
+| Parámetro  | Tipo   | Descripción                                                                                                                                                                                                                |
+| ---------- | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `busqueda` | string | Opcional, hasta 100 caracteres. Busca (sin distinguir mayúsculas) en `estado`, `fechaAutorizacion`, `fechaVencimiento`, tipo del estudio y nombre/apellido del profesional. Si es numérico, también por `id` y `estudioId` |
+
+El frontend la usa con un debounce de 300 ms. Ejemplo:
+`GET /api/autorizacionestudios?busqueda=gomez`. Responde `400` con
+`La búsqueda debe ser un texto de hasta 100 caracteres` si `busqueda` está
+repetida o es demasiado larga.
 
 ## GET /api/autorizacionestudios/:id
 
