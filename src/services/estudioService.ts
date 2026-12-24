@@ -9,6 +9,7 @@ import {
 import { AppError } from '../errors/AppError.js'
 import { eliminarArchivoEstudio } from './storageService.js'
 import { esNumeroEntero, patronContiene } from '../utils/busqueda.js'
+import { esFechaValida } from '../utils/validacion.js'
 
 const ATRIBUTOS_PACIENTE_LISTADO = ['id', 'nombre', 'apellido']
 
@@ -197,4 +198,61 @@ export async function actualizarArchivoEstudio(id: number, archivoURL: string) {
     }
 
     return actualizado
+}
+
+export async function actualizarEstudio(
+    id: number,
+    data: {
+        tipo?: string
+        fecha?: string
+        descripcion?: string
+    },
+) {
+    const estudio = await Estudio.findByPk(id)
+    if (!estudio) {
+        throw new AppError(404, 'Estudio no encontrado')
+    }
+
+    if (data.tipo !== undefined) {
+        if (typeof data.tipo !== 'string' || data.tipo.trim().length === 0) {
+            throw new AppError(400, 'El tipo de estudio es obligatorio')
+        }
+        data.tipo = data.tipo.trim()
+    }
+
+    if (data.fecha !== undefined) {
+        if (typeof data.fecha !== 'string' || !esFechaValida(data.fecha)) {
+            throw new AppError(
+                400,
+                'La fecha del estudio debe tener el formato YYYY-MM-DD',
+            )
+        }
+    }
+
+    if (data.descripcion !== undefined) {
+        if (
+            typeof data.descripcion !== 'string' ||
+            data.descripcion.trim().length === 0
+        ) {
+            throw new AppError(400, 'La descripción es obligatoria')
+        }
+        data.descripcion = data.descripcion.trim()
+    }
+
+    return await estudio.update(data)
+}
+
+export async function eliminarEstudio(id: number) {
+    const estudio = await Estudio.findByPk(id)
+    if (!estudio) {
+        throw new AppError(404, 'Estudio no encontrado')
+    }
+
+    const pathAnterior = estudio.archivoURL ?? null
+
+    await estudio.destroy()
+
+    if (pathAnterior) {
+        await eliminarArchivoEstudio(pathAnterior).catch(() => undefined)
+    }
 }

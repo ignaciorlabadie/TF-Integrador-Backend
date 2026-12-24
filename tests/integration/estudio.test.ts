@@ -27,6 +27,7 @@ vi.mock('../../src/services/storageService.js', () => ({
 import {
     subirArchivoEstudio,
     crearUrlFirmada,
+    eliminarArchivoEstudio,
 } from '../../src/services/storageService.js'
 import {
     estudioModel,
@@ -493,5 +494,205 @@ describe('GET /api/estudios/:id/archivo', () => {
             expiresIn: 3600,
         })
         expect(crearUrlFirmada).toHaveBeenCalledWith('estudios/5/archivo.pdf')
+    })
+})
+
+describe('PUT /api/estudios/:id', () => {
+    const datosActualizacion = {
+        tipo: 'Tomografía',
+        fecha: '2025-04-15',
+        descripcion: 'Control de seguimiento',
+    }
+
+    it('debe responder 401 sin token', async () => {
+        const respuesta = await request(app).put('/api/estudios/1')
+
+        expect(respuesta.status).toBe(401)
+    })
+
+    it('debe responder 403 a un profesional', async () => {
+        const respuesta = await request(app)
+            .put('/api/estudios/1')
+            .set(autenticado('PROFESIONAL', 7))
+            .send(datosActualizacion)
+
+        expect(respuesta.status).toBe(403)
+    })
+
+    it('debe responder 404 cuando el estudio no existe', async () => {
+        vi.mocked(estudioModel.findByPk).mockResolvedValue(null)
+
+        const respuesta = await request(app)
+            .put('/api/estudios/999')
+            .set(autenticado('ADMIN', 99))
+            .send(datosActualizacion)
+
+        expect(respuesta.status).toBe(404)
+    })
+
+    it('debe actualizar el estudio como administrador', async () => {
+        vi.mocked(estudioModel.findByPk).mockResolvedValue({
+            ...estudioExistente,
+            update: vi.fn().mockResolvedValue({
+                ...estudioExistente,
+                ...datosActualizacion,
+            }),
+        } as never)
+
+        const respuesta = await request(app)
+            .put('/api/estudios/1')
+            .set(autenticado('ADMIN', 99))
+            .send(datosActualizacion)
+
+        expect(respuesta.status).toBe(200)
+        expect(respuesta.body.tipo).toBe('Tomografía')
+    })
+
+    it('debe permitir a un paciente actualizar su propio estudio', async () => {
+        vi.mocked(pacienteModel.findOne).mockResolvedValue({ id: 5 } as never)
+        vi.mocked(estudioModel.findByPk).mockResolvedValue({
+            ...estudioExistente,
+            pacienteId: 5,
+            update: vi.fn().mockResolvedValue({
+                ...estudioExistente,
+                ...datosActualizacion,
+            }),
+        } as never)
+
+        const respuesta = await request(app)
+            .put('/api/estudios/1')
+            .set(autenticado('PACIENTE', 1))
+            .send(datosActualizacion)
+
+        expect(respuesta.status).toBe(200)
+    })
+
+    it('debe responder 404 si el paciente intenta actualizar un estudio ajeno', async () => {
+        vi.mocked(pacienteModel.findOne).mockResolvedValue({ id: 5 } as never)
+        vi.mocked(estudioModel.findByPk).mockResolvedValue({
+            ...estudioExistente,
+            pacienteId: 99,
+        } as never)
+
+        const respuesta = await request(app)
+            .put('/api/estudios/1')
+            .set(autenticado('PACIENTE', 1))
+            .send(datosActualizacion)
+
+        expect(respuesta.status).toBe(404)
+    })
+
+    it('debe rechazar cuando falta el tipo de estudio', async () => {
+        const respuesta = await request(app)
+            .put('/api/estudios/1')
+            .set(autenticado('ADMIN', 99))
+            .send({ ...datosActualizacion, tipo: '' })
+
+        expect(respuesta.status).toBe(400)
+    })
+
+    it('debe rechazar cuando la fecha tiene formato inválido', async () => {
+        const respuesta = await request(app)
+            .put('/api/estudios/1')
+            .set(autenticado('ADMIN', 99))
+            .send({ ...datosActualizacion, fecha: '11-03-2025' })
+
+        expect(respuesta.status).toBe(400)
+    })
+
+    it('debe rechazar cuando falta la descripción', async () => {
+        const respuesta = await request(app)
+            .put('/api/estudios/1')
+            .set(autenticado('ADMIN', 99))
+            .send({ ...datosActualizacion, descripcion: '' })
+
+        expect(respuesta.status).toBe(400)
+    })
+})
+
+describe('DELETE /api/estudios/:id', () => {
+    it('debe responder 401 sin token', async () => {
+        const respuesta = await request(app).delete('/api/estudios/1')
+
+        expect(respuesta.status).toBe(401)
+    })
+
+    it('debe responder 403 a un profesional', async () => {
+        const respuesta = await request(app)
+            .delete('/api/estudios/1')
+            .set(autenticado('PROFESIONAL', 7))
+
+        expect(respuesta.status).toBe(403)
+    })
+
+    it('debe responder 404 cuando el estudio no existe', async () => {
+        vi.mocked(estudioModel.findByPk).mockResolvedValue(null)
+
+        const respuesta = await request(app)
+            .delete('/api/estudios/999')
+            .set(autenticado('ADMIN', 99))
+
+        expect(respuesta.status).toBe(404)
+    })
+
+    it('debe eliminar el estudio como administrador', async () => {
+        vi.mocked(estudioModel.findByPk).mockResolvedValue({
+            ...estudioExistente,
+            archivoURL: null,
+            destroy: vi.fn().mockResolvedValue(1),
+        } as never)
+
+        const respuesta = await request(app)
+            .delete('/api/estudios/1')
+            .set(autenticado('ADMIN', 99))
+
+        expect(respuesta.status).toBe(200)
+    })
+
+    it('debe eliminar el archivo de storage si el estudio tiene uno', async () => {
+        vi.mocked(estudioModel.findByPk).mockResolvedValue({
+            ...estudioExistente,
+            archivoURL: 'estudios/5/archivo.pdf',
+            destroy: vi.fn().mockResolvedValue(1),
+        } as never)
+
+        const respuesta = await request(app)
+            .delete('/api/estudios/1')
+            .set(autenticado('ADMIN', 99))
+
+        expect(respuesta.status).toBe(200)
+        expect(eliminarArchivoEstudio).toHaveBeenCalledWith(
+            'estudios/5/archivo.pdf',
+        )
+    })
+
+    it('debe permitir a un paciente eliminar su propio estudio', async () => {
+        vi.mocked(pacienteModel.findOne).mockResolvedValue({ id: 5 } as never)
+        vi.mocked(estudioModel.findByPk).mockResolvedValue({
+            ...estudioExistente,
+            pacienteId: 5,
+            archivoURL: null,
+            destroy: vi.fn().mockResolvedValue(1),
+        } as never)
+
+        const respuesta = await request(app)
+            .delete('/api/estudios/1')
+            .set(autenticado('PACIENTE', 1))
+
+        expect(respuesta.status).toBe(200)
+    })
+
+    it('debe responder 404 si el paciente intenta eliminar un estudio ajeno', async () => {
+        vi.mocked(pacienteModel.findOne).mockResolvedValue({ id: 5 } as never)
+        vi.mocked(estudioModel.findByPk).mockResolvedValue({
+            ...estudioExistente,
+            pacienteId: 99,
+        } as never)
+
+        const respuesta = await request(app)
+            .delete('/api/estudios/1')
+            .set(autenticado('PACIENTE', 1))
+
+        expect(respuesta.status).toBe(404)
     })
 })

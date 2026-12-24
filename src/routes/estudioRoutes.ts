@@ -6,6 +6,8 @@ import {
     registrarEstudio,
     modificarArchivo,
     obtenerArchivo,
+    actualizarEstudio,
+    eliminarEstudio,
 } from '../controllers/estudioController.js'
 import { verificarToken } from '../middlewares/authMiddleware.js'
 import { verificarRol } from '../middlewares/rolMiddleware.js'
@@ -305,6 +307,99 @@ router.get(
     verificarToken,
     verificarRol('ADMIN', 'PROFESIONAL', 'PACIENTE'),
     obtenerArchivo,
+)
+
+/**
+ * @openapi
+ * /estudios/{id}:
+ *   put:
+ *     tags:
+ *       - Estudios
+ *     summary: Actualiza un estudio
+ *     description: >
+ *       ADMIN o PACIENTE (solo su propio estudio). Se pueden editar tipo,
+ *       fecha y descripción.
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - name: id
+ *         in: path
+ *         required: true
+ *         description: ID numérico del estudio.
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               tipo:
+ *                 type: string
+ *               fecha:
+ *                 type: string
+ *               descripcion:
+ *                 type: string
+ *     responses:
+ *       '200':
+ *         description: Estudio actualizado.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Estudio'
+ *       '400':
+ *         $ref: '#/components/responses/DatosInvalidos'
+ *       '401':
+ *         $ref: '#/components/responses/NoAutenticado'
+ *       '403':
+ *         $ref: '#/components/responses/SinPermisos'
+ *       '404':
+ *         $ref: '#/components/responses/NoEncontrado'
+ */
+router.put(
+    '/:id',
+    verificarToken,
+    verificarRol('ADMIN', 'PACIENTE'),
+    actualizarEstudio,
+)
+
+/**
+ * @openapi
+ * /estudios/{id}:
+ *   delete:
+ *     tags:
+ *       - Estudios
+ *     summary: Elimina un estudio
+ *     description: >
+ *       ADMIN o PACIENTE (solo su propio estudio). Si tiene un archivo
+ *       asociado, también se elimina del storage.
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - name: id
+ *         in: path
+ *         required: true
+ *         description: ID numérico del estudio.
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *     responses:
+ *       '200':
+ *         description: Estudio eliminado.
+ *       '401':
+ *         $ref: '#/components/responses/NoAutenticado'
+ *       '403':
+ *         $ref: '#/components/responses/SinPermisos'
+ *       '404':
+ *         $ref: '#/components/responses/NoEncontrado'
+ */
+router.delete(
+    '/:id',
+    verificarToken,
+    verificarRol('ADMIN', 'PACIENTE'),
+    eliminarEstudio,
 )
 
 export default router
