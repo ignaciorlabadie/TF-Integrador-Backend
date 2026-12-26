@@ -19,6 +19,7 @@ import { buscarEstudioPorId } from '../services/estudioService.js'
 import { pacienteService } from '../services/pacienteService.js'
 
 import { AppError } from '../errors/AppError.js'
+import { MENSAJES } from '../errors/mensajes.js'
 import { esFechaValida } from '../utils/validacion.js'
 import { validarId } from '../utils/validarId.js'
 import { normalizarBusqueda } from '../utils/busqueda.js'
@@ -173,19 +174,27 @@ export async function actualizarAutorizacion(req: Request, res: Response) {
     }
 
     const { fechaAutorizacion, fechaVencimiento, estado, profesionalId } =
-        req.body as {
+        (req.body ?? {}) as {
             fechaAutorizacion?: string
             fechaVencimiento?: string
             estado?: EstadoAutorizacionEstudio
-            profesionalId?: number
+            profesionalId?: unknown
         }
 
-    const actualizada = await actualizarAutorizacionService(id, {
+    const datos = {
         ...(fechaAutorizacion !== undefined ? { fechaAutorizacion } : {}),
         ...(fechaVencimiento !== undefined ? { fechaVencimiento } : {}),
         ...(estado !== undefined ? { estado } : {}),
-        ...(profesionalId !== undefined ? { profesionalId } : {}),
-    })
+        ...(profesionalId !== undefined
+            ? { profesionalId: validarId(profesionalId, 'ID del profesional') }
+            : {}),
+    }
+
+    if (Object.keys(datos).length === 0) {
+        throw new AppError(400, MENSAJES.SIN_DATOS_ACTUALIZAR)
+    }
+
+    const actualizada = await actualizarAutorizacionService(id, datos)
 
     return res.status(200).json(actualizada)
 }

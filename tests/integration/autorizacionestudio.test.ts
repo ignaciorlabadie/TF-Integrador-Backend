@@ -552,6 +552,78 @@ describe('PUT /api/autorizacionestudios/:id', () => {
     })
 })
 
+describe('PUT /api/autorizacionestudios/:id - validaciones y duplicados', () => {
+    const update = vi.fn()
+
+    function simularAutorizacion(datos: Record<string, unknown> = {}) {
+        vi.mocked(autorizacionEstudioModel.findByPk).mockResolvedValue({
+            id: 5,
+            estudioId: 1,
+            profesionalId: 2,
+            fechaAutorizacion: '2026-01-01',
+            fechaVencimiento: '2099-12-31',
+            estado: 'DISPONIBLE',
+            update,
+            ...datos,
+        } as never)
+    }
+
+    function actualizar(cuerpo?: object) {
+        return request(app)
+            .put('/api/autorizacionestudios/5')
+            .set('Authorization', auth('ADMIN'))
+            .send(cuerpo)
+    }
+
+    it.each([
+        ['estado inexistente', { estado: 'REVOCADO' }],
+        ['estado null', { estado: null }],
+        ['profesionalId no numérico', { profesionalId: 'abc' }],
+        ['profesionalId null', { profesionalId: null }],
+        ['fechaAutorizacion null', { fechaAutorizacion: null }],
+        ['fechaVencimiento null', { fechaVencimiento: null }],
+        ['cuerpo sin campos editables', { estudioId: 9 }],
+        ['sin cuerpo', undefined],
+    ])('debe responder 400 con %s', async (_caso, cuerpo) => {
+        simularAutorizacion()
+
+        const respuesta = await actualizar(cuerpo)
+
+        expect(respuesta.status).toBe(400)
+        expect(update).not.toHaveBeenCalled()
+    })
+
+    it('debe responder 409 si al reactivarla ya hay otra vigente', async () => {
+        simularAutorizacion({ estado: 'VENCIDO' })
+        vi.mocked(autorizacionEstudioModel.findOne).mockResolvedValue({
+            id: 6,
+        } as never)
+
+        const respuesta = await actualizar({ estado: 'DISPONIBLE' })
+
+        expect(respuesta.status).toBe(409)
+        expect(update).not.toHaveBeenCalled()
+        expect(autorizacionEstudioModel.findOne).toHaveBeenCalledWith({
+            where: expect.objectContaining({
+                estudioId: 1,
+                profesionalId: 2,
+                id: { [Op.ne]: 5 },
+            }),
+        })
+    })
+
+    it('no debe buscar duplicados si queda vencida', async () => {
+        simularAutorizacion()
+        update.mockResolvedValue({ id: 5, estado: 'VENCIDO' })
+
+        const respuesta = await actualizar({ estado: 'VENCIDO' })
+
+        expect(respuesta.status).toBe(200)
+        expect(autorizacionEstudioModel.findOne).not.toHaveBeenCalled()
+        expect(update).toHaveBeenCalledWith({ estado: 'VENCIDO' })
+    })
+})
+
 describe('DELETE /api/autorizacionestudios/:id', () => {
     it('debe responder 401 sin token', async () => {
         const respuesta = await request(app).delete(
