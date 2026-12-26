@@ -313,6 +313,24 @@ describe('POST /api/estudios', () => {
         })
     })
 
+    it('debe rechazar un tipo de más de 100 caracteres sin subir el archivo', async () => {
+        const respuesta = await request(app)
+            .post('/api/estudios')
+            .set(autenticado('ADMIN', 99))
+            .field({ ...datosEstudio, tipo: 'a'.repeat(101) })
+            .attach('archivo', Buffer.from('%PDF-1.4'), {
+                filename: 'estudio.pdf',
+                contentType: 'application/pdf',
+            })
+
+        expect(respuesta.status).toBe(400)
+        expect(respuesta.body.mensaje).toBe(
+            'El tipo de estudio debe tener hasta 100 caracteres',
+        )
+        expect(subirArchivoEstudio).not.toHaveBeenCalled()
+        expect(estudioModel.create).not.toHaveBeenCalled()
+    })
+
     it('debe rechazar cuando falta el tipo de estudio', async () => {
         const respuesta = await request(app)
             .post('/api/estudios')

@@ -10,9 +10,8 @@ import {
 import { AppError } from '../errors/AppError.js'
 import { eliminarArchivoEstudio } from './storageService.js'
 import { esNumeroEntero, patronContiene } from '../utils/busqueda.js'
-import { esFechaValida } from '../utils/validacion.js'
+import { esFechaValida, validarTipoEstudio } from '../utils/validacion.js'
 
-const TIPO_MAXIMO = 100
 const ATRIBUTOS_PACIENTE_LISTADO = ['id', 'nombre', 'apellido']
 
 /**
@@ -216,17 +215,7 @@ export async function actualizarEstudio(
     }
 
     if (data.tipo !== undefined) {
-        if (typeof data.tipo !== 'string' || data.tipo.trim().length === 0) {
-            throw new AppError(400, 'El tipo de estudio es obligatorio')
-        }
-        data.tipo = data.tipo.trim()
-
-        if (data.tipo.length > TIPO_MAXIMO) {
-            throw new AppError(
-                400,
-                `El tipo de estudio debe tener hasta ${TIPO_MAXIMO} caracteres`,
-            )
-        }
+        data.tipo = validarTipoEstudio(data.tipo)
     }
 
     if (data.fecha !== undefined) {

@@ -8,6 +8,8 @@ const DNI_REGEX = /^\d{7,8}$/
 const TELEFONO_REGEX = /^\+?\d{6,25}$/
 export const FECHA_REGEX = /^\d{4}-\d{2}-\d{2}$/
 
+export const TIPO_ESTUDIO_MAXIMO = 100
+
 export const PASSWORD_MINIMO = 8
 export const PASSWORD_MAXIMO = 72
 
@@ -92,6 +94,23 @@ export function esFechaNacimientoValida(fecha: string): boolean {
     }
 
     return fecha <= new Date().toISOString().slice(0, 10)
+}
+
+export function validarTipoEstudio(valor: unknown): string {
+    if (typeof valor !== 'string' || valor.trim().length === 0) {
+        throw new AppError(400, 'El tipo de estudio es obligatorio')
+    }
+
+    const tipo = valor.trim()
+
+    if (tipo.length > TIPO_ESTUDIO_MAXIMO) {
+        throw new AppError(
+            400,
+            `El tipo de estudio debe tener hasta ${TIPO_ESTUDIO_MAXIMO} caracteres`,
+        )
+    }
+
+    return tipo
 }
 
 export function esUrlValida(url: unknown): url is string {

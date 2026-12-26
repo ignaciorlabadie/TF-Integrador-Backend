@@ -16,7 +16,7 @@ import { verificarAccesoEstudio } from '../services/accesoService.js'
 import { pacienteService } from '../services/pacienteService.js'
 import { AppError } from '../errors/AppError.js'
 import { MENSAJES } from '../errors/mensajes.js'
-import { esFechaValida } from '../utils/validacion.js'
+import { esFechaValida, validarTipoEstudio } from '../utils/validacion.js'
 import { validarId } from '../utils/validarId.js'
 import { normalizarBusqueda } from '../utils/busqueda.js'
 
@@ -93,9 +93,7 @@ export async function registrarEstudio(req: Request, res: Response) {
         idPacienteNum = validarId(pacienteId, 'ID del paciente')
     }
 
-    if (typeof tipo !== 'string' || tipo.trim().length === 0) {
-        throw new AppError(400, 'El tipo de estudio es obligatorio')
-    }
+    const tipoValido = validarTipoEstudio(tipo)
 
     if (typeof fecha !== 'string' || !esFechaValida(fecha)) {
         throw new AppError(
@@ -114,7 +112,7 @@ export async function registrarEstudio(req: Request, res: Response) {
 
     const estudio = await crearEstudio({
         pacienteId: idPacienteNum,
-        tipo: tipo.trim(),
+        tipo: tipoValido,
         fecha,
         descripcion: descripcion.trim(),
         archivoURL,
