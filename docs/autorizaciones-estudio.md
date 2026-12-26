@@ -5,18 +5,20 @@ consultar el archivo de un estudio durante un período. El estado es
 `DISPONIBLE` al crearla y pasa a `VENCIDO` al revocarla.
 
 **Acceso:** todos los endpoints requieren `Bearer`. `PACIENTE` puede consultar,
-crear y revocar autorizaciones solo de sus propios estudios; `ADMIN` y
-`PROFESIONAL` mantienen acceso completo.
+crear, editar, revocar y eliminar autorizaciones solo de sus propios estudios.
+`ADMIN` tiene acceso completo; `PROFESIONAL` también, salvo editar y eliminar.
 
 ## Resumen
 
-| Método  | Ruta                                     | Acceso                                        | Descripción              |
-| ------- | ---------------------------------------- | --------------------------------------------- | ------------------------ |
-| `GET`   | `/api/autorizacionestudios`              | `ADMIN`, `PROFESIONAL` o `PACIENTE`           | Lista autorizaciones     |
-| `GET`   | `/api/autorizacionestudios/:id`          | `ADMIN`, `PROFESIONAL` o `PACIENTE`           | Obtiene una autorización |
-| `GET`   | `/api/autorizacionestudios/:id/vigencia` | `ADMIN`, `PROFESIONAL` o `PACIENTE`           | Consulta si está vigente |
-| `POST`  | `/api/autorizacionestudios`              | `ADMIN`, `PROFESIONAL` o `PACIENTE`           | Crea una autorización    |
-| `PATCH` | `/api/autorizacionestudios/:id/revocar`  | `ADMIN`, `PROFESIONAL` o `PACIENTE` (propias) | Revoca una autorización  |
+| Método   | Ruta                                     | Acceso                                        | Descripción                |
+| -------- | ---------------------------------------- | --------------------------------------------- | -------------------------- |
+| `GET`    | `/api/autorizacionestudios`              | `ADMIN`, `PROFESIONAL` o `PACIENTE`           | Lista autorizaciones       |
+| `GET`    | `/api/autorizacionestudios/:id`          | `ADMIN`, `PROFESIONAL` o `PACIENTE`           | Obtiene una autorización   |
+| `GET`    | `/api/autorizacionestudios/:id/vigencia` | `ADMIN`, `PROFESIONAL` o `PACIENTE`           | Consulta si está vigente   |
+| `POST`   | `/api/autorizacionestudios`              | `ADMIN`, `PROFESIONAL` o `PACIENTE`           | Crea una autorización      |
+| `PATCH`  | `/api/autorizacionestudios/:id/revocar`  | `ADMIN`, `PROFESIONAL` o `PACIENTE` (propias) | Revoca una autorización    |
+| `PUT`    | `/api/autorizacionestudios/:id`          | `ADMIN` o `PACIENTE` (propias)                | Actualiza una autorización |
+| `DELETE` | `/api/autorizacionestudios/:id`          | `ADMIN` o `PACIENTE` (propias)                | Elimina una autorización   |
 
 ---
 
@@ -96,3 +98,21 @@ actual. Responde `404` si no existe la autorización o pertenece a otro paciente
 
 Cambia el estado a `VENCIDO` y devuelve `200` con la autorización actualizada.
 Responde `404` si no existe o si pertenece a otro paciente.
+
+## PUT /api/autorizacionestudios/:id
+
+Body JSON con al menos uno de `fechaAutorizacion`, `fechaVencimiento`
+(`YYYY-MM-DD`), `estado` (`DISPONIBLE` o `VENCIDO`) o `profesionalId`. Devuelve
+`200` con la autorización actualizada, sin `estudio` ni `profesional`.
+
+| Código | Causa                                                                              |
+| ------ | ---------------------------------------------------------------------------------- |
+| `400`  | Algún dato es inválido, no se envía ninguno o el vencimiento es anterior al inicio |
+| `404`  | No existe la autorización o el profesional, o la autorización es de otro paciente  |
+| `409`  | Quedaría vigente y ya hay otra autorización vigente para ese profesional y estudio |
+
+## DELETE /api/autorizacionestudios/:id
+
+Elimina la autorización y devuelve `200` con
+`{ "mensaje": "Autorización eliminada" }`. Responde `404` si no existe o
+pertenece a otro paciente.
