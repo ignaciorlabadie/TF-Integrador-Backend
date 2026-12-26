@@ -1,5 +1,6 @@
 import { Op, cast, col, fn, where as condicion } from 'sequelize'
 import type { WhereOptions } from 'sequelize'
+import sequelize from '../config/database.js'
 import {
     Estudio,
     Paciente,
@@ -11,6 +12,7 @@ import { eliminarArchivoEstudio } from './storageService.js'
 import { esNumeroEntero, patronContiene } from '../utils/busqueda.js'
 import { esFechaValida } from '../utils/validacion.js'
 
+const TIPO_MAXIMO = 100
 const ATRIBUTOS_PACIENTE_LISTADO = ['id', 'nombre', 'apellido']
 
 /**
@@ -218,6 +220,13 @@ export async function actualizarEstudio(
             throw new AppError(400, 'El tipo de estudio es obligatorio')
         }
         data.tipo = data.tipo.trim()
+
+        if (data.tipo.length > TIPO_MAXIMO) {
+            throw new AppError(
+                400,
+                `El tipo de estudio debe tener hasta ${TIPO_MAXIMO} caracteres`,
+            )
+        }
     }
 
     if (data.fecha !== undefined) {
@@ -242,6 +251,10 @@ export async function actualizarEstudio(
     return await estudio.update(data)
 }
 
+/**
+ * Elimina el estudio junto con sus autorizaciones (la FK es RESTRICT) y,
+ * una vez confirmada la transacción, su archivo del storage.
+ */
 export async function eliminarEstudio(id: number) {
     const estudio = await Estudio.findByPk(id)
     if (!estudio) {
@@ -250,7 +263,13 @@ export async function eliminarEstudio(id: number) {
 
     const pathAnterior = estudio.archivoURL ?? null
 
-    await estudio.destroy()
+    await sequelize.transaction(async (transaction) => {
+        await AutorizacionEstudio.destroy({
+            where: { estudioId: id },
+            transaction,
+        })
+        await estudio.destroy({ transaction })
+    })
 
     if (pathAnterior) {
         await eliminarArchivoEstudio(pathAnterior).catch(() => undefined)

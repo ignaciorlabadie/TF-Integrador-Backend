@@ -610,6 +610,29 @@ describe('PUT /api/estudios/:id', () => {
     })
 })
 
+describe('PUT /api/estudios/:id - datos inválidos', () => {
+    it.each([
+        ['tipo de más de 100 caracteres', { tipo: 'a'.repeat(101) }],
+        ['fecha null', { fecha: null }],
+        ['cuerpo sin campos editables', { pacienteId: 9 }],
+        ['sin cuerpo', undefined],
+    ])('debe responder 400 con %s', async (_caso, cuerpo) => {
+        const update = vi.fn()
+        vi.mocked(estudioModel.findByPk).mockResolvedValue({
+            ...estudioExistente,
+            update,
+        } as never)
+
+        const respuesta = await request(app)
+            .put('/api/estudios/1')
+            .set(autenticado('ADMIN', 99))
+            .send(cuerpo)
+
+        expect(respuesta.status).toBe(400)
+        expect(update).not.toHaveBeenCalled()
+    })
+})
+
 describe('DELETE /api/estudios/:id', () => {
     it('debe responder 401 sin token', async () => {
         const respuesta = await request(app).delete('/api/estudios/1')
