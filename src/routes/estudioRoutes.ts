@@ -338,8 +338,10 @@ router.get(
  *             properties:
  *               tipo:
  *                 type: string
+ *                 maxLength: 100
  *               fecha:
  *                 type: string
+ *                 format: date
  *               descripcion:
  *                 type: string
  *     responses:
@@ -373,8 +375,8 @@ router.put(
  *       - Estudios
  *     summary: Elimina un estudio
  *     description: >
- *       ADMIN o PACIENTE (solo su propio estudio). Si tiene un archivo
- *       asociado, también se elimina del storage.
+ *       ADMIN o PACIENTE (solo su propio estudio). También se eliminan sus
+ *       autorizaciones y, si tiene, su archivo del storage.
  *     security:
  *       - bearerAuth: []
  *     parameters:

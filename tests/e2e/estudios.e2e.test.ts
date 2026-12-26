@@ -191,3 +191,53 @@ describe('GET /api/autorizacionestudios?busqueda=', () => {
         expect(await buscar('hemo', tokenAna)).toEqual([])
     })
 })
+
+describe('DELETE /api/estudios/:id', () => {
+    it('elimina el estudio con sus autorizaciones y no toca las demás', async () => {
+        const { radiografia, hemograma, tokenAna } = await prepararDatos()
+
+        const respuesta = await request(app)
+            .delete(`/api/estudios/${radiografia.id}`)
+            .set('Authorization', authorization(tokenAna))
+
+        expect(respuesta.status).toBe(200)
+        expect(await Estudio.findByPk(radiografia.id)).toBeNull()
+
+        const restantes = await AutorizacionEstudio.findAll()
+        expect(restantes.map((a) => a.estudioId)).toEqual([hemograma.id])
+    })
+})
+
+describe('PUT /api/autorizacionestudios/:id', () => {
+    it('no permite reactivar una autorización si ya hay otra vigente', async () => {
+        const { radiografia, tokenAna } = await prepararDatos()
+        const vigente = await AutorizacionEstudio.findOne({
+            where: { estudioId: radiografia.id },
+        })
+        const revocada = await AutorizacionEstudio.create({
+            estudioId: radiografia.id,
+            profesionalId: vigente?.profesionalId,
+            fechaAutorizacion: '2026-01-01',
+            fechaVencimiento: '2099-12-31',
+            estado: 'VENCIDO',
+        })
+
+        const actualizar = (id: number | undefined, cuerpo: object) =>
+            request(app)
+                .put(`/api/autorizacionestudios/${id}`)
+                .set('Authorization', authorization(tokenAna))
+                .send(cuerpo)
+
+        const duplicada = await actualizar(revocada.id, {
+            estado: 'DISPONIBLE',
+        })
+        expect(duplicada.status).toBe(409)
+
+        // Editar la propia autorización vigente no cuenta como duplicado.
+        const editada = await actualizar(vigente?.id, {
+            fechaVencimiento: '2098-12-31',
+        })
+        expect(editada.status).toBe(200)
+        expect(editada.body.fechaVencimiento).toBe('2098-12-31')
+    })
+})

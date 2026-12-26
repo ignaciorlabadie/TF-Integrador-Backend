@@ -6,14 +6,16 @@ temporal.
 
 ## Resumen
 
-| Método | Ruta                                 | Acceso                              | Descripción               |
-| ------ | ------------------------------------ | ----------------------------------- | ------------------------- |
-| `GET`  | `/api/estudios`                      | `ADMIN` o `PROFESIONAL`             | Lista todos los estudios  |
-| `GET`  | `/api/estudios/:id`                  | `ADMIN`, `PROFESIONAL` o `PACIENTE` | Obtiene un estudio por ID |
-| `GET`  | `/api/estudios/paciente/:pacienteId` | `ADMIN` o `PACIENTE`                | Estudios de un paciente   |
-| `POST` | `/api/estudios`                      | `ADMIN` o `PACIENTE`                | Registra un estudio       |
-| `PUT`  | `/api/estudios/:id/archivo`          | `ADMIN`, `PROFESIONAL` o `PACIENTE` | Reemplaza el archivo      |
-| `GET`  | `/api/estudios/:id/archivo`          | `ADMIN`, `PROFESIONAL` o `PACIENTE` | URL firmada del archivo   |
+| Método   | Ruta                                 | Acceso                              | Descripción               |
+| -------- | ------------------------------------ | ----------------------------------- | ------------------------- |
+| `GET`    | `/api/estudios`                      | `ADMIN` o `PROFESIONAL`             | Lista todos los estudios  |
+| `GET`    | `/api/estudios/:id`                  | `ADMIN`, `PROFESIONAL` o `PACIENTE` | Obtiene un estudio por ID |
+| `GET`    | `/api/estudios/paciente/:pacienteId` | `ADMIN` o `PACIENTE`                | Estudios de un paciente   |
+| `POST`   | `/api/estudios`                      | `ADMIN` o `PACIENTE`                | Registra un estudio       |
+| `PUT`    | `/api/estudios/:id/archivo`          | `ADMIN`, `PROFESIONAL` o `PACIENTE` | Reemplaza el archivo      |
+| `GET`    | `/api/estudios/:id/archivo`          | `ADMIN`, `PROFESIONAL` o `PACIENTE` | URL firmada del archivo   |
+| `PUT`    | `/api/estudios/:id`                  | `ADMIN` o `PACIENTE` (propios)      | Actualiza un estudio      |
+| `DELETE` | `/api/estudios/:id`                  | `ADMIN` o `PACIENTE` (propios)      | Elimina un estudio        |
 
 ---
 
@@ -93,6 +95,21 @@ los estudios de ese paciente: busca en `tipo`, `descripcion` y `fecha`, y por
 PNG, hasta 10 MB). Reemplaza el archivo anterior y lo elimina del storage.
 Devuelve `200` con el estudio actualizado. Responde `400` si falta el archivo
 y `404` si no existe el estudio.
+
+## PUT /api/estudios/:id
+
+Body JSON con al menos uno de `tipo` (1 a 100 caracteres), `fecha`
+(`YYYY-MM-DD`) o `descripcion` (no vacía). Los demás campos se ignoran.
+Devuelve `200` con el estudio actualizado, sin `paciente` ni `autorizaciones`.
+Responde `400` si algún dato es inválido o no se envía ninguno, y `404` si el
+estudio no existe o pertenece a otro paciente.
+
+## DELETE /api/estudios/:id
+
+Elimina el estudio y todas sus autorizaciones en una misma transacción, y
+después su archivo del storage, si tiene. Devuelve `200` con
+`{ "mensaje": "Estudio eliminado" }`. Responde `404` si no existe o pertenece a
+otro paciente.
 
 ## GET /api/estudios/:id/archivo
 

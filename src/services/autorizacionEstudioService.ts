@@ -1,10 +1,40 @@
 import { Op, cast, col, fn, where as condicion } from 'sequelize'
 import type { WhereOptions } from 'sequelize'
 import { AutorizacionEstudio, Estudio, Profesional } from '../models/index.js'
+import { ESTADOS_AUTORIZACION_ESTUDIO } from '../types/EstadoAutorizacionEstudio.js'
 import type { EstadoAutorizacionEstudio } from '../types/EstadoAutorizacionEstudio.js'
 import { AppError } from '../errors/AppError.js'
 import { esNumeroEntero, patronContiene } from '../utils/busqueda.js'
 import { esFechaValida } from '../utils/validacion.js'
+
+/**
+ * Lanza 409 si el profesional ya tiene una autorización vigente para el
+ * estudio. `excluirId` deja afuera a la autorización que se está editando.
+ */
+async function verificarSinAutorizacionVigente(
+    estudioId: number,
+    profesionalId: number,
+    excluirId?: number,
+) {
+    const fechaHoy = new Date().toISOString().slice(0, 10)
+
+    const duplicado = await AutorizacionEstudio.findOne({
+        where: {
+            estudioId,
+            profesionalId,
+            estado: 'DISPONIBLE',
+            fechaVencimiento: { [Op.gte]: fechaHoy },
+            ...(excluirId === undefined ? {} : { id: { [Op.ne]: excluirId } }),
+        },
+    })
+
+    if (duplicado) {
+        throw new AppError(
+            409,
+            'Ya existe una autorización vigente para este profesional y estudio',
+        )
+    }
+}
 
 export async function autorizarProfesionalService(data: {
     estudioId: number
@@ -22,23 +52,7 @@ export async function autorizarProfesionalService(data: {
         throw new AppError(404, 'Profesional no encontrado')
     }
 
-    const fechaHoy = new Date().toISOString().slice(0, 10)
-
-    const duplicado = await AutorizacionEstudio.findOne({
-        where: {
-            estudioId: data.estudioId,
-            profesionalId: data.profesionalId,
-            estado: 'DISPONIBLE',
-            fechaVencimiento: { [Op.gte]: fechaHoy },
-        },
-    })
-
-    if (duplicado) {
-        throw new AppError(
-            409,
-            'Ya existe una autorización vigente para este profesional y estudio',
-        )
-    }
+    await verificarSinAutorizacionVigente(data.estudioId, data.profesionalId)
 
     return await AutorizacionEstudio.create({
         ...data,
@@ -83,10 +97,17 @@ export async function actualizarAutorizacion(
         throw new AppError(404, 'Autorización no encontrada')
     }
 
+    // Se compara con undefined (y no con ??) para que un null se rechace.
     const fechaAutorizacion =
-        data.fechaAutorizacion ?? autorizacion.fechaAutorizacion
+        data.fechaAutorizacion !== undefined
+            ? data.fechaAutorizacion
+            : autorizacion.fechaAutorizacion
     const fechaVencimiento =
-        data.fechaVencimiento ?? autorizacion.fechaVencimiento
+        data.fechaVencimiento !== undefined
+            ? data.fechaVencimiento
+            : autorizacion.fechaVencimiento
+    const estado = data.estado !== undefined ? data.estado : autorizacion.estado
+    const profesionalId = data.profesionalId ?? autorizacion.profesionalId
 
     if (
         typeof fechaAutorizacion !== 'string' ||
@@ -115,33 +136,28 @@ export async function actualizarAutorizacion(
         )
     }
 
-    const actualizacion: Record<string, unknown> = {}
-
-    if (data.fechaAutorizacion !== undefined) {
-        actualizacion.fechaAutorizacion = data.fechaAutorizacion
-    }
-
-    if (data.fechaVencimiento !== undefined) {
-        actualizacion.fechaVencimiento = data.fechaVencimiento
-    }
-
-    if (data.estado !== undefined) {
-        actualizacion.estado = data.estado
+    if (!ESTADOS_AUTORIZACION_ESTUDIO.includes(estado)) {
+        throw new AppError(400, 'El estado debe ser DISPONIBLE o VENCIDO')
     }
 
     if (data.profesionalId !== undefined) {
-        const idProfesional =
-            typeof data.profesionalId === 'string'
-                ? Number(data.profesionalId)
-                : data.profesionalId
-        const profesional = await Profesional.findByPk(idProfesional)
+        const profesional = await Profesional.findByPk(data.profesionalId)
         if (!profesional) {
             throw new AppError(404, 'Profesional no encontrado')
         }
-        actualizacion.profesionalId = idProfesional
     }
 
-    return await autorizacion.update(actualizacion)
+    const fechaHoy = new Date().toISOString().slice(0, 10)
+
+    if (estado === 'DISPONIBLE' && fechaVencimiento >= fechaHoy) {
+        await verificarSinAutorizacionVigente(
+            autorizacion.estudioId,
+            profesionalId,
+            id,
+        )
+    }
+
+    return await autorizacion.update(data)
 }
 
 export async function eliminarAutorizacion(id: number) {
@@ -152,6 +168,7 @@ export async function eliminarAutorizacion(id: number) {
 
     return await autorizacion.destroy()
 }
+
 const ATRIBUTOS_ESTUDIO_LISTADO = ['id', 'tipo']
 const ATRIBUTOS_PROFESIONAL = ['id', 'nombre', 'apellido', 'especialidad']
 

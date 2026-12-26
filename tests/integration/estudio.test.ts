@@ -313,6 +313,24 @@ describe('POST /api/estudios', () => {
         })
     })
 
+    it('debe rechazar un tipo de más de 100 caracteres sin subir el archivo', async () => {
+        const respuesta = await request(app)
+            .post('/api/estudios')
+            .set(autenticado('ADMIN', 99))
+            .field({ ...datosEstudio, tipo: 'a'.repeat(101) })
+            .attach('archivo', Buffer.from('%PDF-1.4'), {
+                filename: 'estudio.pdf',
+                contentType: 'application/pdf',
+            })
+
+        expect(respuesta.status).toBe(400)
+        expect(respuesta.body.mensaje).toBe(
+            'El tipo de estudio debe tener hasta 100 caracteres',
+        )
+        expect(subirArchivoEstudio).not.toHaveBeenCalled()
+        expect(estudioModel.create).not.toHaveBeenCalled()
+    })
+
     it('debe rechazar cuando falta el tipo de estudio', async () => {
         const respuesta = await request(app)
             .post('/api/estudios')
@@ -607,6 +625,29 @@ describe('PUT /api/estudios/:id', () => {
             .send({ ...datosActualizacion, descripcion: '' })
 
         expect(respuesta.status).toBe(400)
+    })
+})
+
+describe('PUT /api/estudios/:id - datos inválidos', () => {
+    it.each([
+        ['tipo de más de 100 caracteres', { tipo: 'a'.repeat(101) }],
+        ['fecha null', { fecha: null }],
+        ['cuerpo sin campos editables', { pacienteId: 9 }],
+        ['sin cuerpo', undefined],
+    ])('debe responder 400 con %s', async (_caso, cuerpo) => {
+        const update = vi.fn()
+        vi.mocked(estudioModel.findByPk).mockResolvedValue({
+            ...estudioExistente,
+            update,
+        } as never)
+
+        const respuesta = await request(app)
+            .put('/api/estudios/1')
+            .set(autenticado('ADMIN', 99))
+            .send(cuerpo)
+
+        expect(respuesta.status).toBe(400)
+        expect(update).not.toHaveBeenCalled()
     })
 })
 

@@ -265,10 +265,13 @@ router.patch(
  *             properties:
  *               fechaAutorizacion:
  *                 type: string
+ *                 format: date
  *               fechaVencimiento:
  *                 type: string
+ *                 format: date
  *               estado:
  *                 type: string
+ *                 enum: [DISPONIBLE, VENCIDO]
  *               profesionalId:
  *                 type: integer
  *     responses:
@@ -286,6 +289,8 @@ router.patch(
  *         $ref: '#/components/responses/SinPermisos'
  *       '404':
  *         $ref: '#/components/responses/NoEncontrado'
+ *       '409':
+ *         $ref: '#/components/responses/Conflicto'
  */
 router.put(
     '/:id',

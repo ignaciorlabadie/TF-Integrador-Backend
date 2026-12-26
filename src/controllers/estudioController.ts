@@ -15,7 +15,8 @@ import {
 import { verificarAccesoEstudio } from '../services/accesoService.js'
 import { pacienteService } from '../services/pacienteService.js'
 import { AppError } from '../errors/AppError.js'
-import { esFechaValida } from '../utils/validacion.js'
+import { MENSAJES } from '../errors/mensajes.js'
+import { esFechaValida, validarTipoEstudio } from '../utils/validacion.js'
 import { validarId } from '../utils/validarId.js'
 import { normalizarBusqueda } from '../utils/busqueda.js'
 
@@ -92,9 +93,7 @@ export async function registrarEstudio(req: Request, res: Response) {
         idPacienteNum = validarId(pacienteId, 'ID del paciente')
     }
 
-    if (typeof tipo !== 'string' || tipo.trim().length === 0) {
-        throw new AppError(400, 'El tipo de estudio es obligatorio')
-    }
+    const tipoValido = validarTipoEstudio(tipo)
 
     if (typeof fecha !== 'string' || !esFechaValida(fecha)) {
         throw new AppError(
@@ -113,7 +112,7 @@ export async function registrarEstudio(req: Request, res: Response) {
 
     const estudio = await crearEstudio({
         pacienteId: idPacienteNum,
-        tipo: tipo.trim(),
+        tipo: tipoValido,
         fecha,
         descripcion: descripcion.trim(),
         archivoURL,
@@ -181,17 +180,23 @@ export async function actualizarEstudio(req: Request, res: Response) {
 
     await verificarAccesoEstudio(req, estudio)
 
-    const { tipo, fecha, descripcion } = req.body as {
+    const { tipo, fecha, descripcion } = (req.body ?? {}) as {
         tipo?: string
         fecha?: string
         descripcion?: string
     }
 
-    const actualizado = await actualizarEstudioService(id, {
+    const datos = {
         ...(tipo !== undefined ? { tipo } : {}),
         ...(fecha !== undefined ? { fecha } : {}),
         ...(descripcion !== undefined ? { descripcion } : {}),
-    })
+    }
+
+    if (Object.keys(datos).length === 0) {
+        throw new AppError(400, MENSAJES.SIN_DATOS_ACTUALIZAR)
+    }
+
+    const actualizado = await actualizarEstudioService(id, datos)
 
     return res.status(200).json(actualizado)
 }
