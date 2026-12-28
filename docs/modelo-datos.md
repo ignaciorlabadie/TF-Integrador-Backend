@@ -6,6 +6,13 @@ Este documento describe las tablas del sistema: `users`, `pacientes`,
 
 ## Diagrama ER
 
+Diagrama completo, con todas las tablas y relaciones (omite `createdAt` y
+`updatedAt`, presentes en todas las tablas):
+
+![Diagrama entidad-relación](./DiagramaEntidadRelacion.png)
+
+Detalle de `users` y `pacientes`:
+
 ```mermaid
 erDiagram
     USERS ||--o| PACIENTES : "tiene perfil"
@@ -131,16 +138,20 @@ erDiagram
     USERS ||--o| PROFESIONALES : "tiene perfil"
     PROFESIONALES ||--o{ AGENDAS : "define disponibilidad"
     PROFESIONALES ||--o{ ASIGNACIONES_ESPACIOS : "usa espacios"
-    PROFESIONALES ||--o{ TARIFAS_PROFESIONAL : "tiene tarifas"
+    PROFESIONALES |o--o{ TARIFAS_PROFESIONAL : "tiene tarifas"
     PROFESIONALES ||--o{ PAGOS_PROFESIONAL : "tiene pagos"
-    USERS ||--o{ PAGOS_PROFESIONAL : "confirma pagos"
+    USERS |o--o{ PAGOS_PROFESIONAL : "confirma pagos"
     PROFESIONALES ||--o{ AUTORIZACIONES_ESTUDIO : "accede a estudios"
     ESPACIOS ||--o{ ASIGNACIONES_ESPACIOS : "se asigna"
+    PROFESIONALES ||--o{ TURNOS : "atiende"
     AGENDAS ||--o{ TURNOS : "da lugar a"
     PACIENTES ||--o{ TURNOS : "reserva"
     PACIENTES ||--o{ ESTUDIOS : "posee"
     ESTUDIOS ||--o{ AUTORIZACIONES_ESTUDIO : "autoriza"
 ```
+
+`TARIFAS_PROFESIONAL.profesionalId` y `PAGOS_PROFESIONAL.confirmadoPorUsuarioId`
+aceptan `NULL`, por eso esas dos relaciones son opcionales (`|o`).
 
 `TARIFAS_PROFESIONAL.especialidad` no es una FK: se compara por texto con
 `profesionales.especialidad` al resolver la tarifa aplicable.
@@ -306,25 +317,36 @@ registros con dependencias.
 
 ## Migraciones y seeders
 
-| Archivo                                                                           | Contenido                                       |
-| --------------------------------------------------------------------------------- | ----------------------------------------------- |
-| `src/database/migrations/20261008231144-create-users.js`                          | Crea `users`                                    |
-| `src/database/migrations/20261008231150-create-pacientes.js`                      | Crea `pacientes`                                |
-| `src/database/migrations/20261008231151-create-profesionales.js`                  | Crea `profesionales`                            |
-| `src/database/migrations/20261009000001-create-espacios.js`                       | Crea `espacios`                                 |
-| `src/database/migrations/20261009000002-create-tarifas-espacios.js`               | Crea `tarifas_espacios` (tabla retirada)        |
-| `src/database/migrations/20261009000003-create-agendas.js`                        | Crea `agendas`                                  |
-| `src/database/migrations/20261009000004-create-asignaciones-espacios.js`          | Crea `asignaciones_espacios`                    |
-| `src/database/migrations/20261009000005-create-estudios.js`                       | Crea `estudios`                                 |
-| `src/database/migrations/20261009000006-create-turnos.js`                         | Crea `turnos`                                   |
-| `src/database/migrations/20261009000007-create-autorizaciones-estudio.js`         | Crea `autorizaciones_estudio`                   |
-| `src/database/migrations/20261104000000-add-reset-password-to-users.js`           | Agrega campos de recuperación a `users`         |
-| `src/database/migrations/20261118000000-add-recordatorio-enviado-at-to-turnos.js` | Agrega `recordatorioEnviadoAt` a `turnos`       |
-| `src/database/migrations/20261126000001-create-tarifas-profesional.js`            | Crea `tarifas_profesional`                      |
-| `src/database/migrations/20261126000002-create-pagos-profesional.js`              | Crea `pagos_profesional`                        |
-| `src/database/migrations/20261126000003-drop-tarifas-espacios.js`                 | Dropea `tarifas_espacios`                       |
-| `src/database/seeders/20261010000001-seed-users.js`                               | Usuarios de prueba (incluye el `ADMIN` inicial) |
-| `src/database/seeders/20261010000002-seed-pacientes.js`                           | Pacientes de prueba                             |
+| Archivo                                                                           | Contenido                                        |
+| --------------------------------------------------------------------------------- | ------------------------------------------------ |
+| `src/database/migrations/20261008231144-create-users.js`                          | Crea `users`                                     |
+| `src/database/migrations/20261008231150-create-pacientes.js`                      | Crea `pacientes`                                 |
+| `src/database/migrations/20261008231151-create-profesionales.js`                  | Crea `profesionales`                             |
+| `src/database/migrations/20261009000001-create-espacios.js`                       | Crea `espacios`                                  |
+| `src/database/migrations/20261009000002-create-tarifas-espacios.js`               | Crea `tarifas_espacios` (tabla retirada)         |
+| `src/database/migrations/20261009000003-create-agendas.js`                        | Crea `agendas`                                   |
+| `src/database/migrations/20261009000004-create-asignaciones-espacios.js`          | Crea `asignaciones_espacios`                     |
+| `src/database/migrations/20261009000005-create-estudios.js`                       | Crea `estudios`                                  |
+| `src/database/migrations/20261009000006-create-turnos.js`                         | Crea `turnos`                                    |
+| `src/database/migrations/20261009000007-create-autorizaciones-estudio.js`         | Crea `autorizaciones_estudio`                    |
+| `src/database/migrations/20261104000000-add-reset-password-to-users.js`           | Agrega campos de recuperación a `users`          |
+| `src/database/migrations/20261118000000-add-recordatorio-enviado-at-to-turnos.js` | Agrega `recordatorioEnviadoAt` a `turnos`        |
+| `src/database/migrations/20261126000001-create-tarifas-profesional.js`            | Crea `tarifas_profesional`                       |
+| `src/database/migrations/20261126000002-create-pagos-profesional.js`              | Crea `pagos_profesional`                         |
+| `src/database/migrations/20261126000003-drop-tarifas-espacios.js`                 | Dropea `tarifas_espacios`                        |
+| `src/database/migrations/20261206000000-add-verificacion-email-to-users.js`       | Agrega campos de verificación de email a `users` |
+| `src/database/seeders/20261010000001-seed-users.js`                               | Usuarios de prueba (incluye el `ADMIN` inicial)  |
+| `src/database/seeders/20261010000002-seed-pacientes.js`                           | Pacientes de prueba                              |
+| `src/database/seeders/20261010000003-seed-profesionales.js`                       | Profesionales de prueba                          |
+| `src/database/seeders/20261010000004-seed-espacios.js`                            | Espacios de prueba                               |
+| `src/database/seeders/20261010000006-seed-agendas.js`                             | Agendas de prueba                                |
+| `src/database/seeders/20261010000007-seed-asignaciones-espacios.js`               | Asignaciones de espacios de prueba               |
+| `src/database/seeders/20261010000008-seed-estudios.js`                            | Estudios de prueba                               |
+| `src/database/seeders/20261010000009-seed-turnos.js`                              | Turnos de prueba                                 |
+| `src/database/seeders/20261010000010-seed-autorizaciones-estudio.js`              | Autorizaciones de estudio de prueba              |
+| `src/database/seeders/20261126000001-seed-tarifas-profesional.js`                 | Tarifas por profesional y especialidad de prueba |
+| `src/database/seeders/20261126000002-seed-pagos-profesional.js`                   | Pagos a profesionales de prueba                  |
+| `src/database/seeders/20261210000000-ajustar-secuencias.js`                       | Ajusta las secuencias de ids (se ejecuta último) |
 
 Credenciales de los seeders: contraseña `Password123` para todas las cuentas.
 El administrador inicial es `admin@tfi.local.com`.
