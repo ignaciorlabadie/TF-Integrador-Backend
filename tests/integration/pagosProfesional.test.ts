@@ -8,12 +8,6 @@ vi.mock('../../src/models/index.js', async () => {
     return mocks.modelosMock()
 })
 
-vi.mock('../../src/models/Usuario.js', async () => {
-    const mocks = await import('../helpers/mocksModelos.js')
-
-    return { default: mocks.usuarioModel }
-})
-
 vi.mock('../../src/config/database.js', async () => {
     const mocks = await import('../helpers/mocksModelos.js')
 
@@ -32,6 +26,7 @@ import {
     asignacionEspacioModel,
     pagoProfesionalModel,
     profesionalModel,
+    simularCuentaActiva,
 } from '../helpers/mocksModelos.js'
 import { calculoPagoProfesionalService } from '../../src/services/calculoPagoProfesionalService.js'
 import { tarifaProfesionalService } from '../../src/services/tarifaProfesionalService.js'
@@ -104,6 +99,7 @@ const datosCreacion = {
 
 beforeEach(() => {
     vi.resetAllMocks()
+    simularCuentaActiva()
     vi.stubEnv('JWT_SECRET', JWT_SECRET)
     vi.mocked(bcrypt.hash).mockResolvedValue('hash-de-prueba' as never)
     vi.mocked(asignacionEspacioModel.findAll).mockResolvedValue([] as never)

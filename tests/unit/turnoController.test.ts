@@ -15,6 +15,7 @@ vi.mock('../../src/services/turnoService.js', () => ({
 
 import { turnoController } from '../../src/controllers/turnoController.js'
 import { turnoService } from '../../src/services/turnoService.js'
+import { MENSAJES } from '../../src/errors/mensajes.js'
 
 type UsuarioToken = {
     id: number
@@ -146,6 +147,85 @@ describe('turnoController.listar', () => {
         )
         expect(res.json).toHaveBeenCalledWith([turno])
         expect(next).not.toHaveBeenCalled()
+    })
+
+    it('un ADMIN pasa la búsqueda recortada junto a los filtros', async () => {
+        vi.mocked(turnoService.listar).mockResolvedValue([])
+
+        const { req, res, next } = crearMocks({
+            query: { busqueda: ' perez ', estado: 'CONFIRMADO' },
+        })
+
+        await turnoController.listar(req, res, next)
+
+        expect(turnoService.listar).toHaveBeenCalledWith(
+            { estado: 'CONFIRMADO', busqueda: 'perez' },
+            { profesionalCompleto: true },
+        )
+    })
+
+    it('ignora una búsqueda vacía', async () => {
+        vi.mocked(turnoService.listar).mockResolvedValue([])
+
+        const { req, res, next } = crearMocks({ query: { busqueda: '   ' } })
+
+        await turnoController.listar(req, res, next)
+
+        expect(turnoService.listar).toHaveBeenCalledWith(
+            {},
+            { profesionalCompleto: true },
+        )
+    })
+
+    it('un PACIENTE busca solo dentro de sus turnos', async () => {
+        vi.mocked(turnoService.listar).mockResolvedValue([])
+
+        const { req, res, next } = crearMocks({
+            usuario: paciente,
+            query: { busqueda: 'gomez', pacienteId: '99' },
+        })
+
+        await turnoController.listar(req, res, next)
+
+        expect(turnoService.listar).toHaveBeenCalledWith(
+            { pacienteId: 4, busqueda: 'gomez' },
+            { profesionalCompleto: false },
+        )
+    })
+
+    it('un PROFESIONAL busca solo dentro de sus turnos', async () => {
+        vi.mocked(turnoService.listar).mockResolvedValue([])
+
+        const { req, res, next } = crearMocks({
+            usuario: profesional,
+            query: { busqueda: 'ana' },
+        })
+
+        await turnoController.listar(req, res, next)
+
+        expect(turnoService.listar).toHaveBeenCalledWith(
+            { profesionalId: 2, busqueda: 'ana' },
+            { profesionalCompleto: true },
+        )
+    })
+
+    it('responde 400 si la búsqueda llega repetida', async () => {
+        const { req, res, next } = crearMocks({
+            query: { busqueda: ['a', 'b'] } as unknown as Record<
+                string,
+                string
+            >,
+        })
+
+        await turnoController.listar(req, res, next)
+
+        expect(next).toHaveBeenCalledWith(
+            expect.objectContaining({
+                statusCode: 400,
+                message: MENSAJES.BUSQUEDA_INVALIDA,
+            }),
+        )
+        expect(turnoService.listar).not.toHaveBeenCalled()
     })
 
     it('responde 400 ante un estado inválido', async () => {

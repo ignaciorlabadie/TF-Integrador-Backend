@@ -1,16 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import request from 'supertest'
+import { Op } from 'sequelize'
 
 vi.mock('../../src/models/index.js', async () => {
     const mocks = await import('../helpers/mocksModelos.js')
 
     return mocks.modelosMock()
-})
-
-vi.mock('../../src/models/Usuario.js', async () => {
-    const mocks = await import('../helpers/mocksModelos.js')
-
-    return { default: mocks.usuarioModel }
 })
 
 vi.mock('../../src/config/database.js', async () => {
@@ -28,6 +23,7 @@ vi.mock('bcryptjs', () => ({
 
 vi.mock('../../src/services/emailService.js', () => ({
     enviarEmailBienvenida: vi.fn(),
+    enviarEmailVerificacion: vi.fn(),
     enviarEmailRecuperacion: vi.fn(),
     enviarEmailTurnoCreado: vi.fn(),
     enviarEmailTurnoCancelado: vi.fn(),
@@ -41,6 +37,7 @@ import {
     transactionMock,
     turnoModel,
     usuarioModel,
+    simularCuentaActiva,
 } from '../helpers/mocksModelos.js'
 import { enviarEmailBienvenida } from '../../src/services/emailService.js'
 import app from '../../src/app.js'
@@ -84,6 +81,7 @@ const datosPaciente = {
 
 beforeEach(() => {
     vi.resetAllMocks()
+    simularCuentaActiva()
     vi.stubEnv('JWT_SECRET', 'secreto-de-prueba')
     vi.mocked(bcrypt.hash).mockResolvedValue('hash-de-prueba' as never)
     vi.mocked(enviarEmailBienvenida).mockResolvedValue(undefined)
@@ -134,6 +132,7 @@ describe('POST /api/pacientes', () => {
 
         expect(enviarEmailBienvenida).toHaveBeenCalledWith(
             'paciente@test.com',
+            expect.stringMatching(/^[a-f0-9]{64}$/),
             'Ana',
         )
 
@@ -142,6 +141,10 @@ describe('POST /api/pacientes', () => {
                 email: 'paciente@test.com',
                 password: 'hash-de-prueba',
                 rol: 'PACIENTE',
+                emailVerificado: false,
+                verificacionEmailTokenHash:
+                    expect.stringMatching(/^[a-f0-9]{64}$/),
+                verificacionEmailExpiresAt: expect.any(Date),
             },
             { transaction: { id: 'transaccion-mock' } },
         )
@@ -239,6 +242,117 @@ describe('POST /api/pacientes', () => {
     })
 })
 
+describe('POST /api/pacientes/admin', () => {
+    function simularAltaExitosa() {
+        vi.mocked(pacienteModel.findOne).mockResolvedValue(null)
+        vi.mocked(usuarioModel.findOne).mockResolvedValue(null)
+        vi.mocked(usuarioModel.create).mockResolvedValue({
+            id: 10,
+            email: 'paciente@test.com',
+            rol: 'PACIENTE',
+            activo: true,
+        } as never)
+        vi.mocked(pacienteModel.create).mockResolvedValue({
+            id: 3,
+            usuarioId: 10,
+            ...datosPaciente,
+        } as never)
+        vi.mocked(pacienteModel.findByPk).mockResolvedValue(
+            pacienteConUsuario as never,
+        )
+    }
+
+    it('debe responder 401 sin token', async () => {
+        const respuesta = await request(app)
+            .post('/api/pacientes/admin')
+            .send(datosPaciente)
+
+        expect(respuesta.status).toBe(401)
+        expect(usuarioModel.create).not.toHaveBeenCalled()
+    })
+
+    it.each(['PACIENTE', 'PROFESIONAL'] as const)(
+        'debe responder 403 a un %s',
+        async (rol) => {
+            const respuesta = await request(app)
+                .post('/api/pacientes/admin')
+                .set('Authorization', `Bearer ${tokenPara(10, rol)}`)
+                .send(datosPaciente)
+
+            expect(respuesta.status).toBe(403)
+            expect(usuarioModel.create).not.toHaveBeenCalled()
+            expect(pacienteModel.create).not.toHaveBeenCalled()
+        },
+    )
+
+    it('debe crear cuenta PACIENTE sin verificar y perfil, y enviar el email de bienvenida', async () => {
+        simularAltaExitosa()
+
+        const respuesta = await request(app)
+            .post('/api/pacientes/admin')
+            .set('Authorization', `Bearer ${tokenPara(99, 'ADMIN')}`)
+            .send(datosPaciente)
+
+        expect(respuesta.status).toBe(201)
+        expect(respuesta.body.id).toBe(3)
+        expect(respuesta.body.usuario.email).toBe('paciente@test.com')
+        expect(usuarioModel.create).toHaveBeenCalledWith(
+            expect.objectContaining({
+                email: 'paciente@test.com',
+                rol: 'PACIENTE',
+                emailVerificado: false,
+            }),
+            expect.anything(),
+        )
+        expect(pacienteModel.create).toHaveBeenCalledWith(
+            expect.objectContaining({ usuarioId: 10, dni: '12345678' }),
+            expect.anything(),
+        )
+        expect(enviarEmailBienvenida).toHaveBeenCalledWith(
+            'paciente@test.com',
+            expect.stringMatching(/^[a-f0-9]{64}$/),
+            'Ana',
+        )
+    })
+
+    it('no debe exigir reCAPTCHA aunque esté habilitado', async () => {
+        vi.stubEnv('RECAPTCHA_HABILITADO', 'true')
+        simularAltaExitosa()
+
+        const respuesta = await request(app)
+            .post('/api/pacientes/admin')
+            .set('Authorization', `Bearer ${tokenPara(99, 'ADMIN')}`)
+            .send(datosPaciente)
+
+        expect(respuesta.status).toBe(201)
+    })
+
+    it('debe rechazar datos inválidos', async () => {
+        const respuesta = await request(app)
+            .post('/api/pacientes/admin')
+            .set('Authorization', `Bearer ${tokenPara(99, 'ADMIN')}`)
+            .send({ ...datosPaciente, dni: '12' })
+
+        expect(respuesta.status).toBe(400)
+        expect(usuarioModel.create).not.toHaveBeenCalled()
+    })
+
+    it('debe rechazar un DNI ya registrado', async () => {
+        vi.mocked(pacienteModel.findOne).mockResolvedValue({
+            id: 3,
+            dni: '12345678',
+        } as never)
+
+        const respuesta = await request(app)
+            .post('/api/pacientes/admin')
+            .set('Authorization', `Bearer ${tokenPara(99, 'ADMIN')}`)
+            .send(datosPaciente)
+
+        expect(respuesta.status).toBe(409)
+        expect(usuarioModel.create).not.toHaveBeenCalled()
+    })
+})
+
 describe('GET /api/pacientes', () => {
     it('debe responder 401 sin token', async () => {
         const respuesta = await request(app).get('/api/pacientes')
@@ -266,6 +380,40 @@ describe('GET /api/pacientes', () => {
 
         expect(respuesta.status).toBe(200)
         expect(respuesta.body).toEqual([pacienteConUsuario])
+    })
+
+    it('debe filtrar en la base cuando llega busqueda', async () => {
+        vi.mocked(pacienteModel.findAll).mockResolvedValue([
+            pacienteConUsuario,
+        ] as never)
+
+        const respuesta = await request(app)
+            .get('/api/pacientes?busqueda=gom')
+            .set('Authorization', `Bearer ${tokenPara(99, 'ADMIN')}`)
+
+        expect(respuesta.status).toBe(200)
+        expect(pacienteModel.findAll).toHaveBeenCalledWith(
+            expect.objectContaining({
+                where: {
+                    [Op.or]: expect.arrayContaining([
+                        { apellido: { [Op.iLike]: '%gom%' } },
+                        { '$usuario.email$': { [Op.iLike]: '%gom%' } },
+                    ]),
+                },
+            }),
+        )
+    })
+
+    it('debe responder 400 si la búsqueda es demasiado larga', async () => {
+        const respuesta = await request(app)
+            .get(`/api/pacientes?busqueda=${'a'.repeat(101)}`)
+            .set('Authorization', `Bearer ${tokenPara(99, 'ADMIN')}`)
+
+        expect(respuesta.status).toBe(400)
+        expect(respuesta.body).toEqual({
+            mensaje: 'La búsqueda debe ser un texto de hasta 100 caracteres',
+        })
+        expect(pacienteModel.findAll).not.toHaveBeenCalled()
     })
 })
 
@@ -550,5 +698,67 @@ describe('DELETE /api/pacientes/:id', () => {
         expect(usuarioModel.destroy).toHaveBeenCalledWith(
             expect.objectContaining({ where: { id: 10 } }),
         )
+    })
+})
+
+describe('PATCH /api/pacientes/:id/desactivar', () => {
+    it('debe responder 403 a un paciente', async () => {
+        const respuesta = await request(app)
+            .patch('/api/pacientes/3/desactivar')
+            .set('Authorization', `Bearer ${tokenPara(10, 'PACIENTE')}`)
+
+        expect(respuesta.status).toBe(403)
+    })
+
+    it('debe responder 404 si no existe', async () => {
+        vi.mocked(pacienteModel.findByPk).mockResolvedValue(null)
+
+        const respuesta = await request(app)
+            .patch('/api/pacientes/999/desactivar')
+            .set('Authorization', `Bearer ${tokenPara(99, 'ADMIN')}`)
+
+        expect(respuesta.status).toBe(404)
+    })
+
+    it('debe desactivar la cuenta del paciente', async () => {
+        const usuario = { id: 10, activo: true, save: vi.fn() }
+
+        vi.mocked(pacienteModel.findByPk)
+            .mockResolvedValueOnce({ id: 3, usuarioId: 10 } as never)
+            .mockResolvedValueOnce({
+                id: 3,
+                usuarioId: 10,
+                usuario: { id: 10, activo: false },
+            } as never)
+        vi.mocked(usuarioModel.findByPk).mockResolvedValue(usuario as never)
+
+        const respuesta = await request(app)
+            .patch('/api/pacientes/3/desactivar')
+            .set('Authorization', `Bearer ${tokenPara(99, 'ADMIN')}`)
+
+        expect(respuesta.status).toBe(200)
+        expect(respuesta.body.usuario.activo).toBe(false)
+        expect(usuario.activo).toBe(false)
+        expect(usuarioModel.destroy).not.toHaveBeenCalled()
+    })
+})
+
+describe('PATCH /api/pacientes/:id/reactivar', () => {
+    it('debe responder 409 si ya está activo', async () => {
+        vi.mocked(pacienteModel.findByPk).mockResolvedValue({
+            id: 3,
+            usuarioId: 10,
+        } as never)
+        vi.mocked(usuarioModel.findByPk).mockResolvedValue({
+            id: 10,
+            activo: true,
+            save: vi.fn(),
+        } as never)
+
+        const respuesta = await request(app)
+            .patch('/api/pacientes/3/reactivar')
+            .set('Authorization', `Bearer ${tokenPara(99, 'ADMIN')}`)
+
+        expect(respuesta.status).toBe(409)
     })
 })

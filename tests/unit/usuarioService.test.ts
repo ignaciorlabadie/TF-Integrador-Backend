@@ -1,34 +1,51 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { UniqueConstraintError } from 'sequelize'
+import { Op, UniqueConstraintError } from 'sequelize'
 import type { Transaction } from 'sequelize'
 
-vi.mock('../../src/models/Usuario.js', () => ({
-    default: {
-        findAll: vi.fn(),
-        findByPk: vi.fn(),
-        findOne: vi.fn(),
-        create: vi.fn(),
-    },
-}))
+vi.mock('../../src/models/index.js', async () => {
+    const mocks = await import('../helpers/mocksModelos.js')
+
+    return mocks.modelosMock()
+})
+
+vi.mock('../../src/config/database.js', async () => {
+    const mocks = await import('../helpers/mocksModelos.js')
+
+    return { default: mocks.databaseMock() }
+})
 
 vi.mock('bcryptjs', () => ({
     default: {
         hash: vi.fn(),
+        compare: vi.fn(),
     },
 }))
 
 vi.mock('../../src/services/emailService.js', () => ({
     enviarEmailBienvenida: vi.fn(),
+    enviarEmailVerificacion: vi.fn(),
 }))
 
-import Usuario from '../../src/models/Usuario.js'
+import { Usuario } from '../../src/models/index.js'
 import bcrypt from 'bcryptjs'
 
-import { enviarEmailBienvenida } from '../../src/services/emailService.js'
+import {
+    enviarEmailBienvenida,
+    enviarEmailVerificacion,
+} from '../../src/services/emailService.js'
 import { usuarioService } from '../../src/services/usuarioService.js'
+import { hashearToken } from '../../src/utils/tokens.js'
+import { MENSAJES } from '../../src/errors/mensajes.js'
+
+const CAMPOS_VERIFICACION = {
+    emailVerificado: false,
+    verificacionEmailTokenHash: expect.stringMatching(/^[a-f0-9]{64}$/),
+    verificacionEmailExpiresAt: expect.any(Date),
+}
 
 beforeEach(() => {
     vi.clearAllMocks()
+    vi.mocked(enviarEmailVerificacion).mockResolvedValue(undefined)
     vi.mocked(enviarEmailBienvenida).mockResolvedValue(undefined)
 })
 
@@ -45,9 +62,53 @@ describe('usuarioService', () => {
                     'password',
                     'resetPasswordTokenHash',
                     'resetPasswordExpiresAt',
+                    'verificacionEmailTokenHash',
+                    'verificacionEmailExpiresAt',
                 ],
             },
+            order: [['id', 'ASC']],
         })
+    })
+
+    it('debe filtrar por email y rol con ILIKE cuando hay búsqueda', async () => {
+        vi.mocked(Usuario.findAll).mockResolvedValue([])
+
+        await usuarioService.listar('admin')
+
+        const opciones = vi.mocked(Usuario.findAll).mock.calls[0]?.[0]
+        const condiciones = (
+            opciones?.where as Record<symbol, unknown[]> | undefined
+        )?.[Op.or]
+        const patron = { [Op.iLike]: '%admin%' }
+
+        expect(condiciones).toHaveLength(2)
+        expect(condiciones?.[0]).toEqual({ email: patron })
+        // rol se castea a TEXT porque es un ENUM
+        expect(condiciones?.[1]).toMatchObject({
+            attribute: { val: { col: 'rol' }, type: 'TEXT' },
+            logic: patron,
+        })
+        expect(opciones?.attributes).toEqual({
+            exclude: expect.arrayContaining(['password']),
+        })
+    })
+
+    it('debe filtrar por estado y por id según el término', async () => {
+        vi.mocked(Usuario.findAll).mockResolvedValue([])
+
+        await usuarioService.listar('INACTIVO')
+        await usuarioService.listar('12')
+
+        const [primera, segunda] = vi
+            .mocked(Usuario.findAll)
+            .mock.calls.map(
+                ([opciones]) =>
+                    (opciones?.where as Record<symbol, unknown[]>)[Op.or],
+            )
+
+        expect(primera).toContainEqual({ activo: false })
+        expect(segunda).toContainEqual({ id: 12 })
+        expect(segunda).not.toContainEqual({ activo: expect.anything() })
     })
 
     it('debe buscar un usuario por ID', async () => {
@@ -73,6 +134,8 @@ describe('usuarioService', () => {
                     'password',
                     'resetPasswordTokenHash',
                     'resetPasswordExpiresAt',
+                    'verificacionEmailTokenHash',
+                    'verificacionEmailExpiresAt',
                 ],
             },
         })
@@ -107,6 +170,7 @@ describe('usuarioService', () => {
                 email: 'usuario@example.com',
                 password: 'hash',
                 rol: 'PACIENTE',
+                ...CAMPOS_VERIFICACION,
             },
             {},
         )
@@ -115,10 +179,11 @@ describe('usuarioService', () => {
 
         expect(enviarEmailBienvenida).toHaveBeenCalledWith(
             'usuario@example.com',
+            expect.stringMatching(/^[a-f0-9]{64}$/),
         )
     })
 
-    it('no debe enviar bienvenida si la cuenta se crea inactiva', async () => {
+    it('debe enviar la verificación aunque la cuenta se cree inactiva', async () => {
         vi.mocked(Usuario.findOne).mockResolvedValue(null)
         vi.mocked(bcrypt.hash).mockResolvedValue('hash' as never)
         vi.mocked(Usuario.create).mockResolvedValue({
@@ -136,7 +201,10 @@ describe('usuarioService', () => {
             activo: false,
         })
 
-        expect(enviarEmailBienvenida).not.toHaveBeenCalled()
+        expect(enviarEmailBienvenida).toHaveBeenCalledWith(
+            'inactivo@example.com',
+            expect.stringMatching(/^[a-f0-9]{64}$/),
+        )
     })
 
     it('debe rechazar un email ya registrado al crear', async () => {
@@ -202,7 +270,7 @@ describe('usuarioService', () => {
             { transaction },
         )
 
-        expect(cuenta.id).toBe(7)
+        expect(cuenta.usuario.id).toBe(7)
 
         expect(Usuario.findOne).toHaveBeenCalledWith({
             where: { email: 'usuario@example.com' },
@@ -214,8 +282,17 @@ describe('usuarioService', () => {
                 email: 'usuario@example.com',
                 password: 'hash',
                 rol: 'PROFESIONAL',
+                ...CAMPOS_VERIFICACION,
             },
             { transaction },
+        )
+
+        const datosCreados = vi.mocked(Usuario.create).mock.calls[0]![0] as {
+            verificacionEmailTokenHash: string
+        }
+
+        expect(hashearToken(cuenta.tokenVerificacion)).toBe(
+            datosCreados.verificacionEmailTokenHash,
         )
     })
 
@@ -243,6 +320,7 @@ describe('usuarioService', () => {
                 password: 'hash',
                 rol: 'PROFESIONAL',
                 activo: false,
+                ...CAMPOS_VERIFICACION,
             },
             {},
         )
@@ -252,7 +330,9 @@ describe('usuarioService', () => {
         vi.mocked(Usuario.findOne).mockResolvedValue(null)
         vi.mocked(bcrypt.hash).mockResolvedValue('hash' as never)
         vi.mocked(Usuario.create).mockRejectedValue(
-            new UniqueConstraintError({}),
+            new UniqueConstraintError({
+                fields: { email: 'usuario@example.com' },
+            }),
         )
 
         await expect(
@@ -265,6 +345,22 @@ describe('usuarioService', () => {
             statusCode: 409,
             message: 'El email ya está registrado',
         })
+    })
+
+    it('no informa como email duplicado una colisión de id', async () => {
+        const error = new UniqueConstraintError({ fields: { id: '1' } })
+
+        vi.mocked(Usuario.findOne).mockResolvedValue(null)
+        vi.mocked(bcrypt.hash).mockResolvedValue('hash' as never)
+        vi.mocked(Usuario.create).mockRejectedValue(error)
+
+        await expect(
+            usuarioService.crearCuenta({
+                email: 'usuario@example.com',
+                password: 'Password123',
+                rol: 'PROFESIONAL',
+            }),
+        ).rejects.toBe(error)
     })
 
     it('debe actualizar un usuario', async () => {
@@ -307,6 +403,90 @@ describe('usuarioService', () => {
 
         expect(bcrypt.hash).toHaveBeenCalledWith('12345678', 10)
         expect(usuario.password).toBe('hash-nuevo')
+        expect(usuario.save).toHaveBeenCalled()
+    })
+
+    it('debe actualizar si la contraseña actual es correcta', async () => {
+        const usuario = {
+            id: 1,
+            email: 'usuario@example.com',
+            password: 'hash-viejo',
+            activo: true,
+            save: vi.fn(),
+        }
+
+        vi.mocked(Usuario.findByPk)
+            .mockResolvedValueOnce(usuario as never)
+            .mockResolvedValueOnce(usuario as never)
+        vi.mocked(bcrypt.compare).mockResolvedValue(true as never)
+        vi.mocked(bcrypt.hash).mockResolvedValue('hash-nuevo' as never)
+
+        await usuarioService.actualizar(1, {
+            password: '12345678',
+            passwordActual: 'clave-actual',
+        })
+
+        expect(bcrypt.compare).toHaveBeenCalledWith(
+            'clave-actual',
+            'hash-viejo',
+        )
+        expect(usuario.password).toBe('hash-nuevo')
+        expect(usuario.save).toHaveBeenCalled()
+    })
+
+    it('debe rechazar con 400 si la contraseña actual es incorrecta', async () => {
+        const usuario = {
+            id: 1,
+            email: 'usuario@example.com',
+            password: 'hash-viejo',
+            activo: true,
+            save: vi.fn(),
+        }
+
+        vi.mocked(Usuario.findByPk).mockResolvedValueOnce(usuario as never)
+        vi.mocked(bcrypt.compare).mockResolvedValue(false as never)
+
+        await expect(
+            usuarioService.actualizar(1, {
+                email: 'nuevo@example.com',
+                passwordActual: 'equivocada',
+            }),
+        ).rejects.toMatchObject({
+            statusCode: 400,
+            message: MENSAJES.PASSWORD_ACTUAL_INCORRECTA,
+        })
+        expect(usuario.save).not.toHaveBeenCalled()
+        expect(usuario.email).toBe('usuario@example.com')
+    })
+
+    it('debe impedir que un usuario se desactive a sí mismo', async () => {
+        await expect(usuarioService.desactivar(5, 5)).rejects.toMatchObject({
+            statusCode: 409,
+            message: MENSAJES.NO_PUEDE_DESACTIVARSE,
+        })
+        await expect(
+            usuarioService.actualizar(5, { activo: false }, 5),
+        ).rejects.toMatchObject({
+            statusCode: 409,
+            message: MENSAJES.NO_PUEDE_DESACTIVARSE,
+        })
+        expect(Usuario.findByPk).not.toHaveBeenCalled()
+    })
+
+    it('debe permitir que un usuario se mantenga activo al editarse', async () => {
+        const usuario = {
+            id: 5,
+            email: 'admin@example.com',
+            activo: true,
+            save: vi.fn(),
+        }
+
+        vi.mocked(Usuario.findByPk)
+            .mockResolvedValueOnce(usuario as never)
+            .mockResolvedValueOnce(usuario as never)
+
+        await usuarioService.actualizar(5, { activo: true }, 5)
+
         expect(usuario.save).toHaveBeenCalled()
     })
 
@@ -474,12 +654,93 @@ describe('usuarioService', () => {
         expect(usuario.save).toHaveBeenCalled()
     })
 
+    it('debe pedir verificar de nuevo el email cuando cambia', async () => {
+        const usuario = {
+            id: 1,
+            email: 'viejo@example.com',
+            activo: true,
+            emailVerificado: true,
+            verificacionEmailTokenHash: null as string | null,
+            verificacionEmailExpiresAt: null as Date | null,
+            save: vi.fn(),
+        }
+
+        vi.mocked(Usuario.findByPk)
+            .mockResolvedValueOnce(usuario as never)
+            .mockResolvedValueOnce(usuario as never)
+        vi.mocked(Usuario.findOne).mockResolvedValue(null)
+
+        await usuarioService.actualizar(1, { email: 'nuevo@example.com' })
+
+        expect(usuario.emailVerificado).toBe(false)
+        expect(usuario.verificacionEmailExpiresAt).toBeInstanceOf(Date)
+
+        const token = vi.mocked(enviarEmailVerificacion).mock.calls[0]?.[1]
+
+        expect(enviarEmailVerificacion).toHaveBeenCalledWith(
+            'nuevo@example.com',
+            expect.any(String),
+        )
+        // Se guarda el hash, nunca el token en claro
+        expect(usuario.verificacionEmailTokenHash).toBe(
+            hashearToken(token as string),
+        )
+    })
+
+    it('no debe pedir verificar el email si no cambió', async () => {
+        const usuario = {
+            id: 1,
+            email: 'usuario@example.com',
+            activo: true,
+            emailVerificado: true,
+            save: vi.fn(),
+        }
+
+        vi.mocked(Usuario.findByPk)
+            .mockResolvedValueOnce(usuario as never)
+            .mockResolvedValueOnce(usuario as never)
+        vi.mocked(Usuario.findOne).mockResolvedValue({ id: 1 } as never)
+
+        await usuarioService.actualizar(1, { email: ' Usuario@Example.com ' })
+
+        expect(usuario.emailVerificado).toBe(true)
+        expect(enviarEmailVerificacion).not.toHaveBeenCalled()
+    })
+
+    it('no debe fallar la actualización si no se puede enviar el email de verificación', async () => {
+        const usuario = {
+            id: 1,
+            email: 'viejo@example.com',
+            activo: true,
+            emailVerificado: true,
+            save: vi.fn(),
+        }
+        const consola = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+        vi.mocked(Usuario.findByPk)
+            .mockResolvedValueOnce(usuario as never)
+            .mockResolvedValueOnce(usuario as never)
+        vi.mocked(Usuario.findOne).mockResolvedValue(null)
+        vi.mocked(enviarEmailVerificacion).mockRejectedValue(new Error('Brevo'))
+
+        await expect(
+            usuarioService.actualizar(1, { email: 'nuevo@example.com' }),
+        ).resolves.toBeDefined()
+
+        await vi.waitFor(() => expect(consola).toHaveBeenCalled())
+        consola.mockRestore()
+    })
+
     it('debe devolver 409 si la base rechaza el email al actualizar', async () => {
         const usuario = {
             id: 1,
             email: 'viejo@example.com',
             activo: true,
-            save: vi.fn().mockRejectedValue(new UniqueConstraintError({})),
+            save: vi.fn().mockRejectedValue(
+                new UniqueConstraintError({
+                    fields: { email: 'nuevo@example.com' },
+                }),
+            ),
         }
 
         vi.mocked(Usuario.findByPk).mockResolvedValueOnce(usuario as never)
@@ -531,6 +792,7 @@ describe('usuarioService', () => {
                 email: 'usuario@example.com',
                 password: 'hash',
                 rol: 'PROFESIONAL',
+                ...CAMPOS_VERIFICACION,
                 activo: false,
             },
             {},

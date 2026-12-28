@@ -1,3 +1,4 @@
+import { Op } from 'sequelize'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import request from 'supertest'
 import jwt from 'jsonwebtoken'
@@ -6,12 +7,6 @@ vi.mock('../../src/models/index.js', async () => {
     const mocks = await import('../helpers/mocksModelos.js')
 
     return mocks.modelosMock()
-})
-
-vi.mock('../../src/models/Usuario.js', async () => {
-    const mocks = await import('../helpers/mocksModelos.js')
-
-    return { default: mocks.usuarioModel }
 })
 
 vi.mock('../../src/config/database.js', async () => {
@@ -31,6 +26,7 @@ import bcrypt from 'bcryptjs'
 import {
     asignacionEspacioModel,
     espacioModel,
+    simularCuentaActiva,
 } from '../helpers/mocksModelos.js'
 import app from '../../src/app.js'
 
@@ -59,6 +55,7 @@ const datosCreacion = {
 
 beforeEach(() => {
     vi.resetAllMocks()
+    simularCuentaActiva()
     vi.stubEnv('JWT_SECRET', JWT_SECRET)
     vi.mocked(bcrypt.hash).mockResolvedValue('hash-de-prueba' as never)
 })
@@ -75,12 +72,21 @@ describe('GET /api/espacios', () => {
         expect(espacioModel.findAll).not.toHaveBeenCalled()
     })
 
+    it('debe responder 403 a un PACIENTE', async () => {
+        const respuesta = await request(app)
+            .get('/api/espacios')
+            .set('Authorization', `Bearer ${tokenPara(1, 'PACIENTE')}`)
+
+        expect(respuesta.status).toBe(403)
+        expect(espacioModel.findAll).not.toHaveBeenCalled()
+    })
+
     it('debe responder 200 con la lista para un usuario autenticado', async () => {
         vi.mocked(espacioModel.findAll).mockResolvedValue([espacio] as never)
 
         const respuesta = await request(app)
             .get('/api/espacios')
-            .set('Authorization', `Bearer ${tokenPara(1, 'PACIENTE')}`)
+            .set('Authorization', `Bearer ${tokenPara(1, 'PROFESIONAL')}`)
 
         expect(respuesta.status).toBe(200)
         expect(respuesta.body).toHaveLength(1)
@@ -103,6 +109,35 @@ describe('GET /api/espacios', () => {
     it('debe responder 400 ante un filtro inválido', async () => {
         const respuesta = await request(app)
             .get('/api/espacios?tipo=OTRO')
+            .set('Authorization', `Bearer ${tokenPara(1, 'ADMIN')}`)
+
+        expect(respuesta.status).toBe(400)
+        expect(espacioModel.findAll).not.toHaveBeenCalled()
+    })
+
+    it('debe aplicar la búsqueda por nombre', async () => {
+        vi.mocked(espacioModel.findAll).mockResolvedValue([] as never)
+
+        const respuesta = await request(app)
+            .get('/api/espacios?busqueda=sala')
+            .set('Authorization', `Bearer ${tokenPara(1, 'ADMIN')}`)
+
+        expect(respuesta.status).toBe(200)
+        expect(espacioModel.findAll).toHaveBeenCalledWith(
+            expect.objectContaining({
+                where: {
+                    [Op.and]: [
+                        {},
+                        { [Op.or]: [{ nombre: { [Op.iLike]: '%sala%' } }] },
+                    ],
+                },
+            }),
+        )
+    })
+
+    it('debe responder 400 si busqueda es demasiado larga', async () => {
+        const respuesta = await request(app)
+            .get(`/api/espacios?busqueda=${'a'.repeat(101)}`)
             .set('Authorization', `Bearer ${tokenPara(1, 'ADMIN')}`)
 
         expect(respuesta.status).toBe(400)
@@ -156,6 +191,15 @@ describe('GET /api/espacios/:id', () => {
         expect(espacioModel.findByPk).not.toHaveBeenCalled()
     })
 
+    it('debe responder 403 a un PACIENTE', async () => {
+        const respuesta = await request(app)
+            .get('/api/espacios/10')
+            .set('Authorization', `Bearer ${tokenPara(1, 'PACIENTE')}`)
+
+        expect(respuesta.status).toBe(403)
+        expect(espacioModel.findByPk).not.toHaveBeenCalled()
+    })
+
     it('debe responder 400 ante un ID inválido', async () => {
         const respuesta = await request(app)
             .get('/api/espacios/abc')
@@ -180,7 +224,7 @@ describe('GET /api/espacios/:id', () => {
 
         const respuesta = await request(app)
             .get('/api/espacios/10')
-            .set('Authorization', `Bearer ${tokenPara(1, 'PACIENTE')}`)
+            .set('Authorization', `Bearer ${tokenPara(1, 'PROFESIONAL')}`)
 
         expect(respuesta.status).toBe(200)
         expect(respuesta.body.id).toBe(10)

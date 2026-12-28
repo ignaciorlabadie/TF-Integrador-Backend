@@ -1,17 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import request from 'supertest'
 import jwt from 'jsonwebtoken'
+import { Op } from 'sequelize'
 
 vi.mock('../../src/models/index.js', async () => {
     const mocks = await import('../helpers/mocksModelos.js')
 
     return mocks.modelosMock()
-})
-
-vi.mock('../../src/models/Usuario.js', async () => {
-    const mocks = await import('../helpers/mocksModelos.js')
-
-    return { default: mocks.usuarioModel }
 })
 
 vi.mock('../../src/config/database.js', async () => {
@@ -29,14 +24,19 @@ vi.mock('bcryptjs', () => ({
 
 vi.mock('../../src/services/emailService.js', () => ({
     enviarEmailBienvenida: vi.fn(),
+    enviarEmailVerificacion: vi.fn(),
     enviarEmailRecuperacion: vi.fn(),
     enviarEmailTurnoCreado: vi.fn(),
     enviarEmailTurnoCancelado: vi.fn(),
 }))
 
 import bcrypt from 'bcryptjs'
-import { usuarioModel } from '../helpers/mocksModelos.js'
-import { enviarEmailBienvenida } from '../../src/services/emailService.js'
+import { usuarioModel, simularCuentaActiva } from '../helpers/mocksModelos.js'
+import {
+    enviarEmailBienvenida,
+    enviarEmailVerificacion,
+} from '../../src/services/emailService.js'
+import { MENSAJES } from '../../src/errors/mensajes.js'
 import app from '../../src/app.js'
 
 const JWT_SECRET = 'secreto-de-prueba'
@@ -50,9 +50,11 @@ function tokenPara(id: number, rol: 'PACIENTE' | 'PROFESIONAL' | 'ADMIN') {
 
 beforeEach(() => {
     vi.resetAllMocks()
+    simularCuentaActiva()
     vi.stubEnv('JWT_SECRET', JWT_SECRET)
     vi.mocked(bcrypt.hash).mockResolvedValue('hash-de-prueba' as never)
     vi.mocked(enviarEmailBienvenida).mockResolvedValue(undefined)
+    vi.mocked(enviarEmailVerificacion).mockResolvedValue(undefined)
 })
 
 afterEach(() => {
@@ -113,6 +115,11 @@ describe('POST /usuarios', () => {
 
         expect(enviarEmailBienvenida).toHaveBeenCalledWith(
             'profesional@test.com',
+            expect.stringMatching(/^[a-f0-9]{64}$/),
+        )
+        expect(usuarioModel.create).toHaveBeenCalledWith(
+            expect.objectContaining({ emailVerificado: false }),
+            {},
         )
     })
 
@@ -206,6 +213,18 @@ describe('GET /usuarios', () => {
         expect(respuesta.status).toBe(403)
     })
 
+    it('debe responder 401 si la cuenta del token fue desactivada', async () => {
+        vi.mocked(usuarioModel.count).mockResolvedValue(0)
+
+        const respuesta = await request(app)
+            .get('/api/usuarios')
+            .set('Authorization', `Bearer ${tokenPara(99, 'ADMIN')}`)
+
+        expect(respuesta.status).toBe(401)
+        expect(respuesta.body).toEqual({ mensaje: MENSAJES.CUENTA_INACTIVA })
+        expect(usuarioModel.findAll).not.toHaveBeenCalled()
+    })
+
     it('debe listar usuarios a un administrador', async () => {
         vi.mocked(usuarioModel.findAll).mockResolvedValue([])
 
@@ -215,6 +234,36 @@ describe('GET /usuarios', () => {
 
         expect(respuesta.status).toBe(200)
         expect(respuesta.body).toEqual([])
+    })
+
+    it('debe filtrar en la base cuando llega busqueda', async () => {
+        vi.mocked(usuarioModel.findAll).mockResolvedValue([])
+
+        const respuesta = await request(app)
+            .get('/api/usuarios?busqueda=clinica')
+            .set('Authorization', `Bearer ${tokenPara(99, 'ADMIN')}`)
+
+        expect(respuesta.status).toBe(200)
+        expect(usuarioModel.findAll).toHaveBeenCalledWith(
+            expect.objectContaining({
+                where: {
+                    [Op.or]: expect.arrayContaining([
+                        { email: { [Op.iLike]: '%clinica%' } },
+                    ]),
+                },
+                order: [['id', 'ASC']],
+            }),
+        )
+    })
+
+    it('debe responder 400 si la búsqueda llega repetida', async () => {
+        const respuesta = await request(app)
+            .get('/api/usuarios?busqueda=a&busqueda=b')
+            .set('Authorization', `Bearer ${tokenPara(99, 'ADMIN')}`)
+
+        expect(respuesta.status).toBe(400)
+        expect(respuesta.body).toHaveProperty('mensaje')
+        expect(usuarioModel.findAll).not.toHaveBeenCalled()
     })
 })
 
@@ -272,13 +321,105 @@ describe('PUT /api/usuarios/:id', () => {
         }
 
         vi.mocked(usuarioModel.findByPk).mockResolvedValue(usuario as never)
+        vi.mocked(bcrypt.compare).mockResolvedValue(true as never)
 
         const respuesta = await request(app)
             .put('/api/usuarios/1')
             .set('Authorization', `Bearer ${tokenPara(1, 'PACIENTE')}`)
+            .send({
+                password: 'nueva-clave-123',
+                passwordActual: 'Password123',
+            })
+
+        expect(respuesta.status).toBe(200)
+        expect(bcrypt.compare).toHaveBeenCalledWith('Password123', 'hash-viejo')
+        expect(usuario.save).toHaveBeenCalled()
+    })
+
+    it('debe enviar el email de verificación al cambiar el email', async () => {
+        const usuario = {
+            id: 2,
+            email: 'otro@test.com',
+            password: 'hash-viejo',
+            rol: 'PROFESIONAL',
+            activo: true,
+            emailVerificado: true,
+            save: vi.fn(),
+        }
+
+        vi.mocked(usuarioModel.findByPk).mockResolvedValue(usuario as never)
+        vi.mocked(usuarioModel.findOne).mockResolvedValue(null)
+
+        const respuesta = await request(app)
+            .put('/api/usuarios/2')
+            .set('Authorization', `Bearer ${tokenPara(99, 'ADMIN')}`)
+            .send({ email: 'Nuevo@Test.com' })
+
+        expect(respuesta.status).toBe(200)
+        expect(usuario.emailVerificado).toBe(false)
+        expect(enviarEmailVerificacion).toHaveBeenCalledWith(
+            'nuevo@test.com',
+            expect.any(String),
+        )
+    })
+
+    it('debe responder 400 si el propio usuario no envía la contraseña actual', async () => {
+        const respuesta = await request(app)
+            .put('/api/usuarios/1')
+            .set('Authorization', `Bearer ${tokenPara(1, 'PACIENTE')}`)
+            .send({ email: 'nuevo@test.com' })
+
+        expect(respuesta.status).toBe(400)
+        expect(respuesta.body).toEqual({
+            mensaje: MENSAJES.PASSWORD_ACTUAL_REQUERIDA,
+        })
+        expect(usuarioModel.findByPk).not.toHaveBeenCalled()
+    })
+
+    it('debe responder 400 si la contraseña actual es incorrecta', async () => {
+        const usuario = {
+            id: 1,
+            email: 'paciente@test.com',
+            password: 'hash-viejo',
+            rol: 'PACIENTE',
+            activo: true,
+            save: vi.fn(),
+        }
+
+        vi.mocked(usuarioModel.findByPk).mockResolvedValue(usuario as never)
+        vi.mocked(bcrypt.compare).mockResolvedValue(false as never)
+
+        const respuesta = await request(app)
+            .put('/api/usuarios/1')
+            .set('Authorization', `Bearer ${tokenPara(1, 'PACIENTE')}`)
+            .send({ password: 'nueva-clave-123', passwordActual: 'equivocada' })
+
+        expect(respuesta.status).toBe(400)
+        expect(respuesta.body).toEqual({
+            mensaje: MENSAJES.PASSWORD_ACTUAL_INCORRECTA,
+        })
+        expect(usuario.save).not.toHaveBeenCalled()
+    })
+
+    it('no debe pedir la contraseña actual a un admin que edita otra cuenta', async () => {
+        const usuario = {
+            id: 2,
+            email: 'otro@test.com',
+            password: 'hash-viejo',
+            rol: 'PACIENTE',
+            activo: true,
+            save: vi.fn(),
+        }
+
+        vi.mocked(usuarioModel.findByPk).mockResolvedValue(usuario as never)
+
+        const respuesta = await request(app)
+            .put('/api/usuarios/2')
+            .set('Authorization', `Bearer ${tokenPara(99, 'ADMIN')}`)
             .send({ password: 'nueva-clave-123' })
 
         expect(respuesta.status).toBe(200)
+        expect(bcrypt.compare).not.toHaveBeenCalled()
         expect(usuario.save).toHaveBeenCalled()
     })
 
@@ -309,6 +450,32 @@ describe('PATCH /api/usuarios/:id/desactivar', () => {
 
         expect(respuesta.status).toBe(200)
         expect(usuario.save).toHaveBeenCalled()
+    })
+})
+
+describe('PATCH /api/usuarios/:id/desactivar (cuenta propia)', () => {
+    it('debe impedir que un administrador se desactive a sí mismo', async () => {
+        const respuesta = await request(app)
+            .patch('/api/usuarios/99/desactivar')
+            .set('Authorization', `Bearer ${tokenPara(99, 'ADMIN')}`)
+
+        expect(respuesta.status).toBe(409)
+        expect(respuesta.body).toEqual({
+            mensaje: MENSAJES.NO_PUEDE_DESACTIVARSE,
+        })
+        expect(usuarioModel.findByPk).not.toHaveBeenCalled()
+    })
+
+    it('debe impedir que un administrador ponga activo=false en su cuenta', async () => {
+        const respuesta = await request(app)
+            .put('/api/usuarios/99')
+            .set('Authorization', `Bearer ${tokenPara(99, 'ADMIN')}`)
+            .send({ activo: false })
+
+        expect(respuesta.status).toBe(409)
+        expect(respuesta.body).toEqual({
+            mensaje: MENSAJES.NO_PUEDE_DESACTIVARSE,
+        })
     })
 })
 
@@ -436,6 +603,7 @@ describe('PUT /api/usuarios/:id (validaciones)', () => {
             activo: true,
             save: vi.fn(),
         } as never)
+        vi.mocked(bcrypt.compare).mockResolvedValue(true as never)
         vi.mocked(usuarioModel.findOne).mockResolvedValue({
             id: 2,
             email: 'otro@test.com',
@@ -444,7 +612,7 @@ describe('PUT /api/usuarios/:id (validaciones)', () => {
         const respuesta = await request(app)
             .put('/api/usuarios/1')
             .set('Authorization', `Bearer ${tokenPara(1, 'PACIENTE')}`)
-            .send({ email: 'otro@test.com' })
+            .send({ email: 'otro@test.com', passwordActual: 'Password123' })
 
         expect(respuesta.status).toBe(409)
     })

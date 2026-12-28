@@ -70,6 +70,22 @@ Devuelve el perfil creado, incluido `usuario` sin datos sensibles.
 Lista todos los perfiles ordenados por `id` ascendente, con su usuario
 asociado. **Acceso:** cualquier usuario autenticado (`200`).
 
+### Filtros (query)
+
+| Parámetro  | Tipo   | Descripción                                                                                                                                                                                                        |
+| ---------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `busqueda` | string | Hasta 100 caracteres. Busca (sin distinguir mayúsculas) en `nombre`, `apellido`, nombre completo y `especialidad`. Solo para `ADMIN`, también en `dni`, `telefono` y `matricula`. Si es numérico, también por `id` |
+
+Quien no es `ADMIN` no busca en DNI, teléfono ni matrícula: son datos que no se
+le muestran, y la búsqueda serviría para deducirlos.
+
+El frontend la usa con un debounce de 300 ms, para no consultar la base en cada tecla.
+
+Ejemplo: `GET /api/profesionales?busqueda=cardio`.
+
+Responde `400` (`La búsqueda debe ser un texto de hasta 100 caracteres`) si
+`busqueda` llega repetida o es demasiado larga, y `401` si falta el token.
+
 ## GET /api/profesionales/mi-perfil
 
 Devuelve el perfil vinculado a la cuenta del token. No acepta parámetros.

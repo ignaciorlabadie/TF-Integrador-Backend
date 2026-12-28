@@ -127,3 +127,52 @@ describe('PUT /api/profesionales/:id', () => {
         expect(respuesta.status).toBe(403)
     })
 })
+
+describe('GET /api/profesionales?busqueda=', () => {
+    async function buscar(token: string, termino: string) {
+        const respuesta = await request(app)
+            .get('/api/profesionales')
+            .query({ busqueda: termino })
+            .set('Authorization', authorization(token))
+
+        expect(respuesta.status).toBe(200)
+
+        return respuesta.body as { nombre: string; apellido: string }[]
+    }
+
+    async function crearDosProfesionales() {
+        await crearProfesional(admin().token)
+        await crearProfesional(admin().token, {
+            email: 'laura-sosa-e2e@tfi.local.com',
+            nombre: 'Laura',
+            apellido: 'Sosa',
+            dni: '27999888',
+            matricula: 'MP-E2E-2',
+            especialidad: 'Cardiologia',
+        })
+    }
+
+    it('filtra en la base por especialidad y nombre completo', async () => {
+        await crearDosProfesionales()
+
+        const porEspecialidad = await buscar(admin().token, 'CARDIO')
+        expect(porEspecialidad.map((p) => p.nombre)).toEqual(['Laura'])
+
+        // concat_ws de nombre y apellido: valida el SQL en Postgres
+        const porNombreCompleto = await buscar(admin().token, 'laura sosa')
+        expect(porNombreCompleto.map((p) => p.nombre)).toEqual(['Laura'])
+
+        expect(await buscar(admin().token, 'zzz')).toEqual([])
+    })
+
+    it('busca por DNI solo para el ADMIN', async () => {
+        await crearDosProfesionales()
+        const paciente = await crearPaciente()
+        const sesion = await login(paciente.body.usuario.email)
+
+        const comoAdmin = await buscar(admin().token, '27999888')
+        expect(comoAdmin.map((p) => p.nombre)).toEqual(['Laura'])
+
+        expect(await buscar(sesion.body.token, '27999888')).toEqual([])
+    })
+})

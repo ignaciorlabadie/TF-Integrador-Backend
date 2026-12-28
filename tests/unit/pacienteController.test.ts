@@ -9,6 +9,8 @@ vi.mock('../../src/services/pacienteService.js', () => ({
         crear: vi.fn(),
         actualizar: vi.fn(),
         eliminar: vi.fn(),
+        desactivar: vi.fn(),
+        reactivar: vi.fn(),
     },
 }))
 
@@ -25,11 +27,13 @@ function crearMocks(
     body: object = {},
     params: Record<string, string> = {},
     usuario?: UsuarioToken,
+    query: Record<string, unknown> = {},
 ) {
     const req = {
         body,
         params,
         usuario,
+        query,
     } as unknown as Request
 
     const res = {
@@ -83,6 +87,33 @@ describe('pacienteController.listar', () => {
 
         expect(res.status).toHaveBeenCalledWith(200)
         expect(res.json).toHaveBeenCalledWith([paciente])
+        expect(pacienteService.listar).toHaveBeenCalledWith(undefined)
+    })
+
+    it('debe pasar al service la búsqueda recortada', async () => {
+        vi.mocked(pacienteService.listar).mockResolvedValue([] as never)
+
+        const { req, res, next } = crearMocks({}, {}, undefined, {
+            busqueda: '  perez ',
+        })
+
+        await pacienteController.listar(req, res, next)
+
+        expect(pacienteService.listar).toHaveBeenCalledWith('perez')
+        expect(res.status).toHaveBeenCalledWith(200)
+    })
+
+    it('debe responder 400 si la búsqueda es inválida', async () => {
+        const { req, res, next } = crearMocks({}, {}, undefined, {
+            busqueda: 'a'.repeat(101),
+        })
+
+        await pacienteController.listar(req, res, next)
+
+        expect(next).toHaveBeenCalledWith(
+            expect.objectContaining({ statusCode: 400 }),
+        )
+        expect(pacienteService.listar).not.toHaveBeenCalled()
     })
 
     it('debe delegar el error inesperado al middleware con next', async () => {
@@ -462,3 +493,34 @@ describe('pacienteController.eliminar', () => {
         )
     })
 })
+
+describe.each(['desactivar', 'reactivar'] as const)(
+    'pacienteController.%s',
+    (accion) => {
+        it('debe responder 400 ante un ID inválido', async () => {
+            const { req, res, next } = crearMocks({}, { id: 'abc' })
+
+            await pacienteController[accion](req, res, next)
+
+            expect(next).toHaveBeenCalledWith(
+                expect.objectContaining({ statusCode: 400 }),
+            )
+            expect(pacienteService[accion]).not.toHaveBeenCalled()
+        })
+
+        it('debe responder 200 con el paciente', async () => {
+            const paciente = { id: 3, usuario: { id: 10 } }
+            vi.mocked(pacienteService[accion]).mockResolvedValue(
+                paciente as never,
+            )
+
+            const { req, res, next } = crearMocks({}, { id: '3' })
+
+            await pacienteController[accion](req, res, next)
+
+            expect(pacienteService[accion]).toHaveBeenCalledWith(3)
+            expect(res.status).toHaveBeenCalledWith(200)
+            expect(res.json).toHaveBeenCalledWith(paciente)
+        })
+    },
+)

@@ -1,6 +1,6 @@
 import jwt from 'jsonwebtoken'
 
-import Usuario from '../models/Usuario.js'
+import { Usuario } from '../models/index.js'
 import { AppError } from '../errors/AppError.js'
 import { MENSAJES } from '../errors/mensajes.js'
 import { enviarEmailRecuperacion } from './emailService.js'
@@ -35,6 +35,12 @@ export async function iniciarSesion(email: string, password: string) {
 
     if (!passwordValida) {
         throw new AppError(401, 'Email o contraseña incorrectos')
+    }
+
+    // Se chequea después de la contraseña para no revelar el estado de la
+    // cuenta a quien no la conoce.
+    if (!usuario.emailVerificado) {
+        throw new AppError(403, MENSAJES.EMAIL_NO_VERIFICADO)
     }
 
     const jwtSecret = process.env.JWT_SECRET
@@ -133,6 +139,34 @@ export async function restablecerPassword(
     usuario.password = await hashPassword(nuevaPassword)
     usuario.resetPasswordTokenHash = null
     usuario.resetPasswordExpiresAt = null
+
+    // El link de recuperación también prueba que el usuario es dueño del
+    // email: sirve como salida si venció el link de verificación.
+    usuario.emailVerificado = true
+    usuario.verificacionEmailTokenHash = null
+    usuario.verificacionEmailExpiresAt = null
+
+    await usuario.save()
+}
+
+export async function verificarEmail(token: string): Promise<void> {
+    const tokenHash = hashearToken(token)
+
+    const usuario = await Usuario.findOne({
+        where: { verificacionEmailTokenHash: tokenHash },
+    })
+
+    if (
+        !usuario ||
+        !usuario.verificacionEmailExpiresAt ||
+        usuario.verificacionEmailExpiresAt.getTime() <= Date.now()
+    ) {
+        throw new AppError(400, MENSAJES.TOKEN_VERIFICACION_INVALIDO)
+    }
+
+    usuario.emailVerificado = true
+    usuario.verificacionEmailTokenHash = null
+    usuario.verificacionEmailExpiresAt = null
 
     await usuario.save()
 }

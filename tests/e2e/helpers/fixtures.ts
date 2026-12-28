@@ -2,6 +2,7 @@ import request from 'supertest'
 import type { Response } from 'supertest'
 
 import app from '../../../src/app.js'
+import { Usuario } from '../../../src/models/index.js'
 import { DIAS_SEMANA } from '../../../src/types/DiaSemana.js'
 import type { DiaSemana } from '../../../src/types/DiaSemana.js'
 
@@ -46,10 +47,33 @@ export function datosPaciente(
     }
 }
 
-export function crearPaciente(
+/**
+ * Las cuentas nuevas se crean sin verificar el email. Los tests que no prueban
+ * la verificación la marcan directo en la base para poder iniciar sesión.
+ */
+export async function marcarEmailVerificado(email: string): Promise<void> {
+    await Usuario.update(
+        {
+            emailVerificado: true,
+            verificacionEmailTokenHash: null,
+            verificacionEmailExpiresAt: null,
+        },
+        { where: { email: email.trim().toLowerCase() } },
+    )
+}
+
+/** Registra un paciente con el email ya verificado. */
+export async function crearPaciente(
     overrides: Record<string, unknown> = {},
 ): Promise<Response> {
-    return request(app).post('/api/pacientes').send(datosPaciente(overrides))
+    const datos = datosPaciente(overrides)
+    const respuesta = await request(app).post('/api/pacientes').send(datos)
+
+    if (respuesta.status === 201) {
+        await marcarEmailVerificado(datos.email as string)
+    }
+
+    return respuesta
 }
 
 export function login(
@@ -77,6 +101,10 @@ export async function crearProfesional(
 
     if (usuario && usuario.status !== 201) {
         return usuario
+    }
+
+    if (usuario) {
+        await marcarEmailVerificado(email)
     }
 
     const respuesta = await request(app)

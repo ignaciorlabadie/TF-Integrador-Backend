@@ -1,4 +1,6 @@
-import { Op } from 'sequelize'
+import { Op, cast, col, fn, where as condicion } from 'sequelize'
+import type { WhereOptions } from 'sequelize'
+import sequelize from '../config/database.js'
 import {
     Estudio,
     Paciente,
@@ -7,9 +9,72 @@ import {
 } from '../models/index.js'
 import { AppError } from '../errors/AppError.js'
 import { eliminarArchivoEstudio } from './storageService.js'
+import { esNumeroEntero, patronContiene } from '../utils/busqueda.js'
+import { esFechaValida, validarTipoEstudio } from '../utils/validacion.js'
 
-export async function listarEstudios() {
+const ATRIBUTOS_PACIENTE_LISTADO = ['id', 'nombre', 'apellido']
+
+/**
+ * Condiciones (OR) de la búsqueda libre de estudios: tipo, descripción y
+ * fecha. Con `conPaciente` también busca por nombre y apellido del paciente
+ * (requiere el include `paciente`). Si el término es numérico, busca además
+ * por id del estudio y, con `conPaciente`, por id del paciente.
+ */
+function filtroBusqueda(
+    busqueda: string | undefined,
+    conPaciente: boolean,
+): WhereOptions | undefined {
+    if (!busqueda) {
+        return undefined
+    }
+
+    const patron = { [Op.iLike]: patronContiene(busqueda) }
+    const condiciones: WhereOptions[] = [
+        { tipo: patron },
+        { descripcion: patron },
+        // fecha es un DATEONLY: se castea a texto para el ILIKE
+        condicion(cast(col('Estudio.fecha'), 'TEXT'), patron),
+    ]
+
+    if (conPaciente) {
+        condiciones.push(
+            { '$paciente.nombre$': patron },
+            { '$paciente.apellido$': patron },
+            condicion(
+                fn(
+                    'concat_ws',
+                    ' ',
+                    col('paciente.nombre'),
+                    col('paciente.apellido'),
+                ),
+                patron,
+            ),
+        )
+    }
+
+    if (esNumeroEntero(busqueda)) {
+        condiciones.push({ id: Number(busqueda) })
+
+        if (conPaciente) {
+            condiciones.push({ pacienteId: Number(busqueda) })
+        }
+    }
+
+    return { [Op.or]: condiciones }
+}
+
+export async function listarEstudios(busqueda?: string) {
+    const filtro = filtroBusqueda(busqueda, true)
+
     return await Estudio.findAll({
+        ...(filtro ? { where: filtro } : {}),
+        include: [
+            {
+                model: Paciente,
+                as: 'paciente',
+                attributes: ATRIBUTOS_PACIENTE_LISTADO,
+            },
+        ],
         order: [['fecha', 'DESC']],
     })
 }
@@ -45,16 +110,20 @@ export async function buscarEstudioPorId(id: number) {
     return estudio
 }
 
-export async function obtenerEstudiosPorPaciente(pacienteId: number) {
+export async function obtenerEstudiosPorPaciente(
+    pacienteId: number,
+    busqueda?: string,
+) {
     const paciente = await Paciente.findByPk(pacienteId)
     if (!paciente) {
         throw new AppError(404, 'Paciente no encontrado')
     }
 
     const fechaHoy = new Date().toISOString().slice(0, 10)
+    const filtro = filtroBusqueda(busqueda, false)
 
     const estudios = await Estudio.findAll({
-        where: { pacienteId },
+        where: filtro ? { [Op.and]: [{ pacienteId }, filtro] } : { pacienteId },
         include: [
             {
                 model: AutorizacionEstudio,
@@ -130,4 +199,68 @@ export async function actualizarArchivoEstudio(id: number, archivoURL: string) {
     }
 
     return actualizado
+}
+
+export async function actualizarEstudio(
+    id: number,
+    data: {
+        tipo?: string
+        fecha?: string
+        descripcion?: string
+    },
+) {
+    const estudio = await Estudio.findByPk(id)
+    if (!estudio) {
+        throw new AppError(404, 'Estudio no encontrado')
+    }
+
+    if (data.tipo !== undefined) {
+        data.tipo = validarTipoEstudio(data.tipo)
+    }
+
+    if (data.fecha !== undefined) {
+        if (typeof data.fecha !== 'string' || !esFechaValida(data.fecha)) {
+            throw new AppError(
+                400,
+                'La fecha del estudio debe tener el formato YYYY-MM-DD',
+            )
+        }
+    }
+
+    if (data.descripcion !== undefined) {
+        if (
+            typeof data.descripcion !== 'string' ||
+            data.descripcion.trim().length === 0
+        ) {
+            throw new AppError(400, 'La descripción es obligatoria')
+        }
+        data.descripcion = data.descripcion.trim()
+    }
+
+    return await estudio.update(data)
+}
+
+/**
+ * Elimina el estudio junto con sus autorizaciones (la FK es RESTRICT) y,
+ * una vez confirmada la transacción, su archivo del storage.
+ */
+export async function eliminarEstudio(id: number) {
+    const estudio = await Estudio.findByPk(id)
+    if (!estudio) {
+        throw new AppError(404, 'Estudio no encontrado')
+    }
+
+    const pathAnterior = estudio.archivoURL ?? null
+
+    await sequelize.transaction(async (transaction) => {
+        await AutorizacionEstudio.destroy({
+            where: { estudioId: id },
+            transaction,
+        })
+        await estudio.destroy({ transaction })
+    })
+
+    if (pathAnterior) {
+        await eliminarArchivoEstudio(pathAnterior).catch(() => undefined)
+    }
 }

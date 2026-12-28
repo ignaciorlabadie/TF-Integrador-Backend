@@ -247,3 +247,63 @@ describe('GET /api/turnos/horarios-libres', () => {
         expect(respuesta.body).toEqual([])
     })
 })
+
+describe('GET /api/turnos?busqueda=', () => {
+    async function buscar(token: string, termino: string) {
+        const respuesta = await request(app)
+            .get('/api/turnos')
+            .query({ busqueda: termino })
+            .set('Authorization', authorization(token))
+
+        expect(respuesta.status).toBe(200)
+
+        return respuesta.body as { pacienteId: number; motivo: string }[]
+    }
+
+    async function prepararDosTurnos() {
+        const { datos, token } = await prepararTurno()
+        await crearTurno(token, { ...datos, motivo: 'Dolor de rodilla' })
+
+        const otro = await crearPaciente({
+            email: 'otro-paciente-e2e@tfi.local.com',
+            dni: '30111224',
+            nombre: 'Marta',
+            apellido: 'Lopez',
+        })
+        const sesionOtro = await login(otro.body.usuario.email)
+        await crearTurno(sesionOtro.body.token, {
+            ...datos,
+            pacienteId: otro.body.id,
+            hora: '11:00',
+        })
+
+        return { datos, token }
+    }
+
+    it('filtra en la base por motivo, paciente, profesional, estado y fecha', async () => {
+        const { datos } = await prepararDosTurnos()
+        const token = admin().token
+
+        const porMotivo = await buscar(token, 'RODILLA')
+        expect(porMotivo.map((t) => t.motivo)).toEqual(['Dolor de rodilla'])
+
+        const porPaciente = await buscar(token, 'marta lopez')
+        expect(porPaciente).toHaveLength(1)
+        expect(porPaciente[0]?.pacienteId).not.toBe(datos.pacienteId)
+
+        expect(await buscar(token, 'kinesio')).toHaveLength(2)
+        // estado (ENUM) y fecha (DATE): valida los casts a texto en Postgres
+        expect(await buscar(token, 'confirmado')).toHaveLength(2)
+        expect(await buscar(token, datos.fecha)).toHaveLength(2)
+        expect(await buscar(token, 'zzz')).toEqual([])
+    })
+
+    it('un paciente busca solo dentro de sus turnos', async () => {
+        const { datos, token } = await prepararDosTurnos()
+
+        const propios = await buscar(token, 'confirmado')
+        expect(propios.map((t) => t.pacienteId)).toEqual([datos.pacienteId])
+
+        expect(await buscar(token, 'marta')).toEqual([])
+    })
+})

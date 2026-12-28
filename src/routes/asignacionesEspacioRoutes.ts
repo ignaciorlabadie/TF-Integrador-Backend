@@ -42,6 +42,17 @@ const router = Router()
  *           enum:
  *             - FIJA
  *             - ESPECIFICA
+ *       - name: busqueda
+ *         in: query
+ *         required: false
+ *         description: >-
+ *           Texto a buscar (sin distinguir mayúsculas) en nombre del espacio y
+ *           nombre, apellido, especialidad o matrícula del profesional. Si es
+ *           numérico, también busca por id de asignación, espacio o profesional.
+ *         schema:
+ *           type: string
+ *           maxLength: 100
+ *           example: sala
  *     responses:
  *       '200':
  *         description: Listado de asignaciones con espacio y profesional.

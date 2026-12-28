@@ -14,6 +14,7 @@ vi.mock('../../src/services/profesionalService.js', () => ({
 import { profesionalService } from '../../src/services/profesionalService.js'
 import { profesionalController } from '../../src/controllers/profesionalController.js'
 import { AppError } from '../../src/errors/AppError.js'
+import { MENSAJES } from '../../src/errors/mensajes.js'
 
 type UsuarioToken = {
     id: number
@@ -25,11 +26,13 @@ function crearMocks(
     body: object = {},
     params: Record<string, string> = {},
     usuario?: UsuarioToken,
+    query: Record<string, unknown> = {},
 ) {
     const req = {
         body,
         params,
         usuario,
+        query,
     } as unknown as Request
 
     const res = {
@@ -104,6 +107,56 @@ describe('profesionalController.listar', () => {
         expect(res.status).toHaveBeenCalledWith(200)
         expect(res.json).toHaveBeenCalledWith([profesional])
         expect(next).not.toHaveBeenCalled()
+        expect(profesionalService.listar).toHaveBeenCalledWith(undefined, {
+            buscarEnDatosSensibles: true,
+        })
+    })
+
+    it('debe pasar al service la búsqueda recortada', async () => {
+        vi.mocked(profesionalService.listar).mockResolvedValue([])
+
+        const { req, res, next } = crearMocks({}, {}, admin, {
+            busqueda: ' gomez ',
+        })
+
+        await profesionalController.listar(req, res, next)
+
+        expect(profesionalService.listar).toHaveBeenCalledWith('gomez', {
+            buscarEnDatosSensibles: true,
+        })
+    })
+
+    it('no debe buscar en datos sensibles si no es ADMIN', async () => {
+        vi.mocked(profesionalService.listar).mockResolvedValue([])
+
+        for (const usuario of [paciente, colega]) {
+            const { req, res, next } = crearMocks({}, {}, usuario, {
+                busqueda: '12345678',
+            })
+
+            await profesionalController.listar(req, res, next)
+
+            expect(profesionalService.listar).toHaveBeenLastCalledWith(
+                '12345678',
+                { buscarEnDatosSensibles: false },
+            )
+        }
+    })
+
+    it('debe responder 400 si la búsqueda llega repetida', async () => {
+        const { req, res, next } = crearMocks({}, {}, admin, {
+            busqueda: ['a', 'b'],
+        })
+
+        await profesionalController.listar(req, res, next)
+
+        expect(next).toHaveBeenCalledWith(
+            expect.objectContaining({
+                statusCode: 400,
+                message: MENSAJES.BUSQUEDA_INVALIDA,
+            }),
+        )
+        expect(profesionalService.listar).not.toHaveBeenCalled()
     })
 
     it('debe ocultar DNI, teléfono, matrícula y usuarioId a un PACIENTE', async () => {

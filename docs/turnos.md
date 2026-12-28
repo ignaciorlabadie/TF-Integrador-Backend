@@ -74,8 +74,20 @@ Devuelve el turno con `paciente`, `profesional` y `agenda` incluidos.
 | `pacienteId`    | number | ID del paciente                                       |
 | `fecha`         | string | `YYYY-MM-DD`                                          |
 | `estado`        | string | `PENDIENTE`, `CONFIRMADO`, `CANCELADO` o `COMPLETADO` |
+| `busqueda`      | string | Ver abajo                                             |
+
+`busqueda` (hasta 100 caracteres) busca sin distinguir mayúsculas en `motivo`,
+`estado`, `fecha`, nombre/apellido/nombre completo del paciente y
+nombre/apellido/nombre completo/especialidad del profesional. Si es numérico,
+también por `id`. Se combina con los demás filtros y con lo que cada rol puede
+ver: un `PACIENTE` o `PROFESIONAL` solo busca dentro de sus propios turnos.
+
+El frontend la usa con un debounce de 300 ms, para no consultar la base en cada tecla.
 
 Ejemplo: `GET /api/turnos?profesionalId=2&fecha=2026-11-20`.
+
+Responde `400` (`La búsqueda debe ser un texto de hasta 100 caracteres`) si
+`busqueda` llega repetida o es demasiado larga.
 
 ## GET /api/turnos/:id
 

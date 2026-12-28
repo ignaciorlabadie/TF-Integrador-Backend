@@ -1,10 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('../../src/models/Usuario.js', () => ({
-    default: {
-        findOne: vi.fn(),
-    },
-}))
+vi.mock('../../src/models/index.js', async () => {
+    const mocks = await import('../helpers/mocksModelos.js')
+
+    return mocks.modelosMock()
+})
+
+vi.mock('../../src/config/database.js', async () => {
+    const mocks = await import('../helpers/mocksModelos.js')
+
+    return { default: mocks.databaseMock() }
+})
 
 vi.mock('../../src/services/emailService.js', () => ({
     enviarEmailRecuperacion: vi.fn(),
@@ -17,7 +23,7 @@ vi.mock('bcryptjs', () => ({
     },
 }))
 
-import Usuario from '../../src/models/Usuario.js'
+import { Usuario } from '../../src/models/index.js'
 import bcrypt from 'bcryptjs'
 
 import {
@@ -218,6 +224,25 @@ describe('restablecerPassword', () => {
         expect(usuario.password).toBe('hash-nuevo')
         expect(usuario.resetPasswordTokenHash).toBeNull()
         expect(usuario.resetPasswordExpiresAt).toBeNull()
+        expect(usuario.save).toHaveBeenCalled()
+    })
+
+    it('debe marcar el email como verificado al restablecer la contraseña', async () => {
+        const usuario = usuarioActivo({
+            emailVerificado: false,
+            verificacionEmailTokenHash: hashearToken('token-verificacion'),
+            verificacionEmailExpiresAt: new Date(Date.now() - 1000),
+            resetPasswordTokenHash: hashearToken('token-valido'),
+            resetPasswordExpiresAt: new Date(Date.now() + 60_000),
+        })
+        vi.mocked(Usuario.findOne).mockResolvedValue(usuario as never)
+        vi.mocked(bcrypt.hash).mockResolvedValue('hash-nuevo' as never)
+
+        await restablecerPassword('token-valido', 'NuevaPassword123')
+
+        expect(usuario.emailVerificado).toBe(true)
+        expect(usuario.verificacionEmailTokenHash).toBeNull()
+        expect(usuario.verificacionEmailExpiresAt).toBeNull()
         expect(usuario.save).toHaveBeenCalled()
     })
 })

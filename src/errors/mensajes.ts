@@ -5,12 +5,23 @@ export const MENSAJES = {
     EMAIL_YA_REGISTRADO: 'El email ya está registrado',
     DNI_YA_REGISTRADO: 'El DNI ya está registrado',
     ALTA_PACIENTE_EN_PACIENTES:
-        'El alta de pacientes se realiza en POST /pacientes (crea el usuario y su perfil)',
+        'El alta de pacientes se realiza en POST /pacientes/admin (crea el usuario y su perfil)',
     USUARIO_NO_ENCONTRADO: 'Usuario no encontrado',
     RECUPERACION_SOLICITADA:
         'Si el email está registrado, vas a recibir un enlace de recuperación',
     TOKEN_RECUPERACION_INVALIDO: 'El enlace es inválido o expiró',
     PASSWORD_ACTUALIZADA: 'Contraseña actualizada correctamente',
+    EMAIL_NO_VERIFICADO:
+        'Tenés que confirmar tu email antes de iniciar sesión. Revisá tu casilla de correo.',
+    TOKEN_VERIFICACION_INVALIDO:
+        'El enlace de verificación es inválido o expiró',
+    EMAIL_VERIFICADO:
+        'Email verificado correctamente. Ya podés iniciar sesión.',
+    CUENTA_INACTIVA: 'La cuenta está desactivada o ya no existe',
+    PASSWORD_ACTUAL_REQUERIDA:
+        'Para cambiar tu email o tu contraseña tenés que ingresar tu contraseña actual',
+    PASSWORD_ACTUAL_INCORRECTA: 'La contraseña actual es incorrecta',
+    NO_PUEDE_DESACTIVARSE: 'No podés desactivar tu propia cuenta',
 
     // Profesionales
     PROFESIONAL_NO_ENCONTRADO: 'Profesional no encontrado',
@@ -35,8 +46,13 @@ export const MENSAJES = {
         'Solo se pueden cancelar turnos pendientes o confirmados',
     TURNO_ESTADO_INVALIDO: 'El estado del turno no es válido',
     PACIENTE_NO_ENCONTRADO: 'Paciente no encontrado',
+    PACIENTE_CON_HISTORIAL:
+        'No se puede eliminar el paciente porque tiene turnos o estudios asociados. Podés desactivarlo en su lugar',
     PERFIL_PACIENTE_REQUERIDO:
         'La cuenta no tiene un perfil de paciente asociado',
+
+    // Estadísticas
+    PERIODO_ESTADISTICA_INVALIDO: 'El período debe ser semana o mes',
 
     // Validaciones de dominio compartidas
     DIA_SEMANA_INVALIDO: 'El día de la semana no es válido',
@@ -46,6 +62,7 @@ export const MENSAJES = {
     FECHA_INVALIDA: 'La fecha debe tener formato YYYY-MM-DD',
     FECHA_PASADA: 'La fecha de la asignación no puede ser pasada',
     FILTRO_ACTIVO_INVALIDO: 'El filtro activo debe ser true o false',
+    BUSQUEDA_INVALIDA: 'La búsqueda debe ser un texto de hasta 100 caracteres',
     SIN_DATOS_ACTUALIZAR: 'No hay datos para actualizar',
     DATOS_INVALIDOS: 'Datos inválidos',
 

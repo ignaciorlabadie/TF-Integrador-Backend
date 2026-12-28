@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express'
+import type { EstadoAutorizacionEstudio } from '../types/EstadoAutorizacionEstudio.js'
 
 import {
     listarAutorizaciones,
@@ -7,6 +8,8 @@ import {
     autorizarProfesionalService,
     revocarProfesionalService,
     verificarVigenciaService,
+    actualizarAutorizacion as actualizarAutorizacionService,
+    eliminarAutorizacion as eliminarAutorizacionService,
 } from '../services/autorizacionEstudioService.js'
 import {
     verificarAccesoAutorizacion,
@@ -16,10 +19,13 @@ import { buscarEstudioPorId } from '../services/estudioService.js'
 import { pacienteService } from '../services/pacienteService.js'
 
 import { AppError } from '../errors/AppError.js'
+import { MENSAJES } from '../errors/mensajes.js'
 import { esFechaValida } from '../utils/validacion.js'
 import { validarId } from '../utils/validarId.js'
+import { normalizarBusqueda } from '../utils/busqueda.js'
 
 export async function obtenerAutorizaciones(req: Request, res: Response) {
+    const busqueda = normalizarBusqueda(req.query.busqueda)
     let autorizaciones
 
     if (req.usuario?.rol === 'PACIENTE') {
@@ -31,9 +37,12 @@ export async function obtenerAutorizaciones(req: Request, res: Response) {
             throw new AppError(404, 'Paciente no encontrado')
         }
 
-        autorizaciones = await listarAutorizacionesPorPaciente(paciente.id)
+        autorizaciones = await listarAutorizacionesPorPaciente(
+            paciente.id,
+            busqueda,
+        )
     } else {
-        autorizaciones = await listarAutorizaciones()
+        autorizaciones = await listarAutorizaciones(busqueda)
     }
 
     return res.status(200).json(autorizaciones)
@@ -149,4 +158,61 @@ export async function verificarVigencia(req: Request, res: Response) {
     }
 
     return res.status(200).json(vigencia)
+}
+
+export async function actualizarAutorizacion(req: Request, res: Response) {
+    const id = validarId(req.params.id)
+
+    const autorizacionExistente = await buscarAutorizacionPorId(id)
+
+    if (!autorizacionExistente) {
+        throw new AppError(404, 'Autorización no encontrada')
+    }
+
+    if (req.usuario?.rol === 'PACIENTE') {
+        await verificarAccesoAutorizacion(req, autorizacionExistente)
+    }
+
+    const { fechaAutorizacion, fechaVencimiento, estado, profesionalId } =
+        (req.body ?? {}) as {
+            fechaAutorizacion?: string
+            fechaVencimiento?: string
+            estado?: EstadoAutorizacionEstudio
+            profesionalId?: unknown
+        }
+
+    const datos = {
+        ...(fechaAutorizacion !== undefined ? { fechaAutorizacion } : {}),
+        ...(fechaVencimiento !== undefined ? { fechaVencimiento } : {}),
+        ...(estado !== undefined ? { estado } : {}),
+        ...(profesionalId !== undefined
+            ? { profesionalId: validarId(profesionalId, 'ID del profesional') }
+            : {}),
+    }
+
+    if (Object.keys(datos).length === 0) {
+        throw new AppError(400, MENSAJES.SIN_DATOS_ACTUALIZAR)
+    }
+
+    const actualizada = await actualizarAutorizacionService(id, datos)
+
+    return res.status(200).json(actualizada)
+}
+
+export async function eliminarAutorizacion(req: Request, res: Response) {
+    const id = validarId(req.params.id)
+
+    const autorizacionExistente = await buscarAutorizacionPorId(id)
+
+    if (!autorizacionExistente) {
+        throw new AppError(404, 'Autorización no encontrada')
+    }
+
+    if (req.usuario?.rol === 'PACIENTE') {
+        await verificarAccesoAutorizacion(req, autorizacionExistente)
+    }
+
+    await eliminarAutorizacionService(id)
+
+    return res.status(200).json({ mensaje: 'Autorización eliminada' })
 }

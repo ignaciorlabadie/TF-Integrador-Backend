@@ -12,6 +12,7 @@ import {
     esUbicacionEspacioValida,
 } from '../utils/validacionesEntidades.js'
 import { validarId } from '../utils/validarId.js'
+import { normalizarBusqueda } from '../utils/busqueda.js'
 
 function validarDatosCrearEspacio(body: Request['body']): DatosEspacio {
     const datos = body ?? {}
@@ -111,6 +112,12 @@ export class EspacioController {
                 }
 
                 filtros.ubicacion = ubicacion
+            }
+
+            const busqueda = normalizarBusqueda(req.query.busqueda)
+
+            if (busqueda !== undefined) {
+                filtros.busqueda = busqueda
             }
 
             const espacios = await espacioService.listar(filtros)

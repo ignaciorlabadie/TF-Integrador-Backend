@@ -1,12 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import request from 'supertest'
 import jwt from 'jsonwebtoken'
-
-vi.mock('../../src/models/Usuario.js', async () => {
-    const mocks = await import('../helpers/mocksModelos.js')
-
-    return { default: mocks.usuarioModel }
-})
+import { Op } from 'sequelize'
 
 vi.mock('../../src/models/index.js', async () => {
     const mocks = await import('../helpers/mocksModelos.js')
@@ -34,6 +29,7 @@ import {
     estudioModel,
     pacienteModel,
     profesionalModel,
+    simularCuentaActiva,
 } from '../helpers/mocksModelos.js'
 import app from '../../src/app.js'
 
@@ -54,6 +50,7 @@ function auth(rol: Rol) {
 
 beforeEach(() => {
     vi.resetAllMocks()
+    simularCuentaActiva()
     vi.stubEnv('JWT_SECRET', JWT_SECRET)
 })
 
@@ -75,6 +72,63 @@ describe('GET /api/autorizacionestudios', () => {
 
         expect(respuesta.status).toBe(200)
         expect(respuesta.body).toEqual([{ id: 1 }, { id: 2 }])
+    })
+
+    it('debe filtrar en el backend con el parámetro busqueda', async () => {
+        vi.mocked(autorizacionEstudioModel.findAll).mockResolvedValue([])
+
+        const respuesta = await request(app)
+            .get('/api/autorizacionestudios')
+            .query({ busqueda: 'gomez' })
+            .set('Authorization', auth('ADMIN'))
+
+        expect(respuesta.status).toBe(200)
+        expect(autorizacionEstudioModel.findAll).toHaveBeenCalledWith(
+            expect.objectContaining({
+                where: {
+                    [Op.or]: expect.arrayContaining([
+                        { '$profesional.apellido$': { [Op.iLike]: '%gomez%' } },
+                    ]),
+                },
+            }),
+        )
+    })
+
+    it('debe limitar la búsqueda de un paciente a sus propios estudios', async () => {
+        vi.mocked(pacienteModel.findOne).mockResolvedValue({ id: 5 } as never)
+        vi.mocked(autorizacionEstudioModel.findAll).mockResolvedValue([])
+
+        const respuesta = await request(app)
+            .get('/api/autorizacionestudios')
+            .query({ busqueda: 'eco' })
+            .set('Authorization', auth('PACIENTE'))
+
+        expect(respuesta.status).toBe(200)
+        expect(autorizacionEstudioModel.findAll).toHaveBeenCalledWith(
+            expect.objectContaining({
+                include: expect.arrayContaining([
+                    expect.objectContaining({
+                        as: 'estudio',
+                        where: { pacienteId: 5 },
+                        required: true,
+                    }),
+                ]),
+                where: {
+                    [Op.or]: expect.arrayContaining([
+                        { '$estudio.tipo$': { [Op.iLike]: '%eco%' } },
+                    ]),
+                },
+            }),
+        )
+    })
+
+    it('debe responder 400 si la búsqueda no es un texto', async () => {
+        const respuesta = await request(app)
+            .get('/api/autorizacionestudios?busqueda=a&busqueda=b')
+            .set('Authorization', auth('ADMIN'))
+
+        expect(respuesta.status).toBe(400)
+        expect(autorizacionEstudioModel.findAll).not.toHaveBeenCalled()
     })
 })
 
@@ -375,5 +429,275 @@ describe('Acceso a /api/autorizacionestudios', () => {
             .set('Authorization', auth('PROFESIONAL'))
 
         expect(respuesta.status).toBe(200)
+    })
+})
+
+describe('PUT /api/autorizacionestudios/:id', () => {
+    const datosActualizacion = {
+        fechaAutorizacion: '2026-11-02',
+        fechaVencimiento: '2026-12-02',
+        estado: 'DISPONIBLE',
+        profesionalId: '2',
+    }
+
+    it('debe responder 401 sin token', async () => {
+        const respuesta = await request(app).put('/api/autorizacionestudios/5')
+
+        expect(respuesta.status).toBe(401)
+    })
+
+    it('debe responder 403 a un profesional', async () => {
+        const respuesta = await request(app)
+            .put('/api/autorizacionestudios/5')
+            .set('Authorization', auth('PROFESIONAL'))
+            .send(datosActualizacion)
+
+        expect(respuesta.status).toBe(403)
+    })
+
+    it('debe responder 404 cuando la autorización no existe', async () => {
+        vi.mocked(autorizacionEstudioModel.findByPk).mockResolvedValue(null)
+
+        const respuesta = await request(app)
+            .put('/api/autorizacionestudios/99')
+            .set('Authorization', auth('ADMIN'))
+            .send(datosActualizacion)
+
+        expect(respuesta.status).toBe(404)
+    })
+
+    it('debe actualizar la autorización como administrador', async () => {
+        vi.mocked(autorizacionEstudioModel.findByPk).mockResolvedValue({
+            id: 5,
+            estudioId: 1,
+            update: vi.fn().mockResolvedValue({
+                id: 5,
+                ...datosActualizacion,
+            }),
+        } as never)
+        vi.mocked(profesionalModel.findByPk).mockResolvedValue({
+            id: 2,
+        } as never)
+
+        const respuesta = await request(app)
+            .put('/api/autorizacionestudios/5')
+            .set('Authorization', auth('ADMIN'))
+            .send(datosActualizacion)
+
+        expect(respuesta.status).toBe(200)
+    })
+
+    it('debe permitir a un paciente actualizar su propia autorización', async () => {
+        vi.mocked(pacienteModel.findOne).mockResolvedValue({ id: 5 } as never)
+        vi.mocked(autorizacionEstudioModel.findByPk).mockResolvedValue({
+            id: 5,
+            estudioId: 1,
+            update: vi.fn().mockResolvedValue({
+                id: 5,
+                ...datosActualizacion,
+            }),
+        } as never)
+        vi.mocked(estudioModel.findByPk).mockResolvedValue({
+            id: 1,
+            pacienteId: 5,
+        } as never)
+        vi.mocked(profesionalModel.findByPk).mockResolvedValue({
+            id: 2,
+        } as never)
+
+        const respuesta = await request(app)
+            .put('/api/autorizacionestudios/5')
+            .set('Authorization', auth('PACIENTE'))
+            .send(datosActualizacion)
+
+        expect(respuesta.status).toBe(200)
+    })
+
+    it('debe responder 404 si el paciente intenta actualizar una autorización ajena', async () => {
+        vi.mocked(pacienteModel.findOne).mockResolvedValue({ id: 5 } as never)
+        vi.mocked(autorizacionEstudioModel.findByPk).mockResolvedValue({
+            id: 5,
+            estudioId: 1,
+        } as never)
+        vi.mocked(estudioModel.findByPk).mockResolvedValue({
+            id: 1,
+            pacienteId: 99,
+        } as never)
+
+        const respuesta = await request(app)
+            .put('/api/autorizacionestudios/5')
+            .set('Authorization', auth('PACIENTE'))
+            .send(datosActualizacion)
+
+        expect(respuesta.status).toBe(404)
+    })
+
+    it('debe rechazar si la fecha de vencimiento es anterior a la de autorización', async () => {
+        vi.mocked(autorizacionEstudioModel.findByPk).mockResolvedValue({
+            id: 5,
+            estudioId: 1,
+            update: vi.fn(),
+        } as never)
+
+        const respuesta = await request(app)
+            .put('/api/autorizacionestudios/5')
+            .set('Authorization', auth('ADMIN'))
+            .send({
+                ...datosActualizacion,
+                fechaAutorizacion: '2026-12-01',
+                fechaVencimiento: '2026-11-01',
+            })
+
+        expect(respuesta.status).toBe(400)
+    })
+})
+
+describe('PUT /api/autorizacionestudios/:id - validaciones y duplicados', () => {
+    const update = vi.fn()
+
+    function simularAutorizacion(datos: Record<string, unknown> = {}) {
+        vi.mocked(autorizacionEstudioModel.findByPk).mockResolvedValue({
+            id: 5,
+            estudioId: 1,
+            profesionalId: 2,
+            fechaAutorizacion: '2026-01-01',
+            fechaVencimiento: '2099-12-31',
+            estado: 'DISPONIBLE',
+            update,
+            ...datos,
+        } as never)
+    }
+
+    function actualizar(cuerpo?: object) {
+        return request(app)
+            .put('/api/autorizacionestudios/5')
+            .set('Authorization', auth('ADMIN'))
+            .send(cuerpo)
+    }
+
+    it.each([
+        ['estado inexistente', { estado: 'REVOCADO' }],
+        ['estado null', { estado: null }],
+        ['profesionalId no numérico', { profesionalId: 'abc' }],
+        ['profesionalId null', { profesionalId: null }],
+        ['fechaAutorizacion null', { fechaAutorizacion: null }],
+        ['fechaVencimiento null', { fechaVencimiento: null }],
+        ['cuerpo sin campos editables', { estudioId: 9 }],
+        ['sin cuerpo', undefined],
+    ])('debe responder 400 con %s', async (_caso, cuerpo) => {
+        simularAutorizacion()
+
+        const respuesta = await actualizar(cuerpo)
+
+        expect(respuesta.status).toBe(400)
+        expect(update).not.toHaveBeenCalled()
+    })
+
+    it('debe responder 409 si al reactivarla ya hay otra vigente', async () => {
+        simularAutorizacion({ estado: 'VENCIDO' })
+        vi.mocked(autorizacionEstudioModel.findOne).mockResolvedValue({
+            id: 6,
+        } as never)
+
+        const respuesta = await actualizar({ estado: 'DISPONIBLE' })
+
+        expect(respuesta.status).toBe(409)
+        expect(update).not.toHaveBeenCalled()
+        expect(autorizacionEstudioModel.findOne).toHaveBeenCalledWith({
+            where: expect.objectContaining({
+                estudioId: 1,
+                profesionalId: 2,
+                id: { [Op.ne]: 5 },
+            }),
+        })
+    })
+
+    it('no debe buscar duplicados si queda vencida', async () => {
+        simularAutorizacion()
+        update.mockResolvedValue({ id: 5, estado: 'VENCIDO' })
+
+        const respuesta = await actualizar({ estado: 'VENCIDO' })
+
+        expect(respuesta.status).toBe(200)
+        expect(autorizacionEstudioModel.findOne).not.toHaveBeenCalled()
+        expect(update).toHaveBeenCalledWith({ estado: 'VENCIDO' })
+    })
+})
+
+describe('DELETE /api/autorizacionestudios/:id', () => {
+    it('debe responder 401 sin token', async () => {
+        const respuesta = await request(app).delete(
+            '/api/autorizacionestudios/5',
+        )
+
+        expect(respuesta.status).toBe(401)
+    })
+
+    it('debe responder 403 a un profesional', async () => {
+        const respuesta = await request(app)
+            .delete('/api/autorizacionestudios/5')
+            .set('Authorization', auth('PROFESIONAL'))
+
+        expect(respuesta.status).toBe(403)
+    })
+
+    it('debe responder 404 cuando la autorización no existe', async () => {
+        vi.mocked(autorizacionEstudioModel.findByPk).mockResolvedValue(null)
+
+        const respuesta = await request(app)
+            .delete('/api/autorizacionestudios/99')
+            .set('Authorization', auth('ADMIN'))
+
+        expect(respuesta.status).toBe(404)
+    })
+
+    it('debe eliminar la autorización como administrador', async () => {
+        vi.mocked(autorizacionEstudioModel.findByPk).mockResolvedValue({
+            id: 5,
+            destroy: vi.fn().mockResolvedValue(1),
+        } as never)
+
+        const respuesta = await request(app)
+            .delete('/api/autorizacionestudios/5')
+            .set('Authorization', auth('ADMIN'))
+
+        expect(respuesta.status).toBe(200)
+    })
+
+    it('debe permitir a un paciente eliminar su propia autorización', async () => {
+        vi.mocked(pacienteModel.findOne).mockResolvedValue({ id: 5 } as never)
+        vi.mocked(autorizacionEstudioModel.findByPk).mockResolvedValue({
+            id: 5,
+            estudioId: 1,
+            destroy: vi.fn().mockResolvedValue(1),
+        } as never)
+        vi.mocked(estudioModel.findByPk).mockResolvedValue({
+            id: 1,
+            pacienteId: 5,
+        } as never)
+
+        const respuesta = await request(app)
+            .delete('/api/autorizacionestudios/5')
+            .set('Authorization', auth('PACIENTE'))
+
+        expect(respuesta.status).toBe(200)
+    })
+
+    it('debe responder 404 si el paciente intenta eliminar una autorización ajena', async () => {
+        vi.mocked(pacienteModel.findOne).mockResolvedValue({ id: 5 } as never)
+        vi.mocked(autorizacionEstudioModel.findByPk).mockResolvedValue({
+            id: 5,
+            estudioId: 1,
+        } as never)
+        vi.mocked(estudioModel.findByPk).mockResolvedValue({
+            id: 1,
+            pacienteId: 99,
+        } as never)
+
+        const respuesta = await request(app)
+            .delete('/api/autorizacionestudios/5')
+            .set('Authorization', auth('PACIENTE'))
+
+        expect(respuesta.status).toBe(404)
     })
 })

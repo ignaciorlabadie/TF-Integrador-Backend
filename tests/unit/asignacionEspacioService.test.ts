@@ -1,3 +1,4 @@
+import { Op } from 'sequelize'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('../../src/models/index.js', async () => {
@@ -133,6 +134,54 @@ describe('asignacionEspacioService.listar', () => {
             asignacionEspacioService.listar({ tipo: 'OTRA' as never }),
         ).rejects.toMatchObject({ statusCode: 400 })
         expect(asignacionEspacioModel.findAll).not.toHaveBeenCalled()
+    })
+
+    it('debe aplicar la busqueda por texto', async () => {
+        vi.mocked(asignacionEspacioModel.findAll).mockResolvedValue([] as never)
+
+        await asignacionEspacioService.listar({ busqueda: 'sala' })
+
+        expect(asignacionEspacioModel.findAll).toHaveBeenCalledWith(
+            expect.objectContaining({
+                where: {
+                    [Op.and]: [
+                        {},
+                        {
+                            [Op.or]: expect.arrayContaining([
+                                {
+                                    '$espacio.nombre$': {
+                                        [Op.iLike]: '%sala%',
+                                    },
+                                },
+                            ]),
+                        },
+                    ],
+                },
+            }),
+        )
+    })
+
+    it('debe buscar por id cuando la busqueda es numerica', async () => {
+        vi.mocked(asignacionEspacioModel.findAll).mockResolvedValue([] as never)
+
+        await asignacionEspacioService.listar({ busqueda: '10' })
+
+        expect(asignacionEspacioModel.findAll).toHaveBeenCalledWith(
+            expect.objectContaining({
+                where: {
+                    [Op.and]: [
+                        {},
+                        {
+                            [Op.or]: expect.arrayContaining([
+                                { id: 10 },
+                                { espacioId: 10 },
+                                { profesionalId: 10 },
+                            ]),
+                        },
+                    ],
+                },
+            }),
+        )
     })
 })
 

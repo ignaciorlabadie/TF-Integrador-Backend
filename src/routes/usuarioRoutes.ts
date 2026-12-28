@@ -55,15 +55,28 @@ router.post('/', verificarToken, verificarRol('ADMIN'), usuarioController.crear)
  *     description: No incluye datos sensibles.
  *     security:
  *       - bearerAuth: []
+ *     parameters:
+ *       - name: busqueda
+ *         in: query
+ *         required: false
+ *         description: >-
+ *           Texto a buscar (sin distinguir mayúsculas) en email o rol. `activo` e
+ *           `inactivo` filtran por estado. Si es un número, también busca por id exacto.
+ *         schema:
+ *           type: string
+ *           maxLength: 100
+ *           example: admin
  *     responses:
  *       '200':
- *         description: Listado de cuentas.
+ *         description: Listado de cuentas ordenado por id ascendente.
  *         content:
  *           application/json:
  *             schema:
  *               type: array
  *               items:
  *                 $ref: '#/components/schemas/Usuario'
+ *       '400':
+ *         $ref: '#/components/responses/DatosInvalidos'
  *       '401':
  *         $ref: '#/components/responses/NoAutenticado'
  *       '403':
@@ -162,7 +175,11 @@ router.get(
  *     summary: Actualiza email, contraseña o estado de una cuenta
  *     description: >
  *       Accesible por un ADMIN o por el propio usuario autenticado. Solo un
- *       ADMIN puede modificar el campo activo.
+ *       ADMIN puede modificar el campo activo. Para cambiar el email o la
+ *       contraseña de la propia cuenta hay que enviar passwordActual. Si el
+ *       email cambia, la cuenta queda con emailVerificado en false y se envía
+ *       un link de confirmación a la nueva dirección; hasta confirmarlo, el
+ *       login responde 403.
  *     security:
  *       - bearerAuth: []
  *     parameters:
@@ -213,7 +230,8 @@ router.put(
  *     summary: Desactiva una cuenta
  *     description: >
  *       No elimina la cuenta: cambia activo a false. Un usuario desactivado no
- *       puede iniciar sesión.
+ *       puede iniciar sesión y sus tokens dejan de servir. Nadie puede
+ *       desactivar su propia cuenta (409), así siempre queda un ADMIN activo.
  *     security:
  *       - bearerAuth: []
  *     parameters:

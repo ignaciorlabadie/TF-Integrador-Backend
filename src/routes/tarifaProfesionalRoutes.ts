@@ -44,6 +44,17 @@ const router = Router()
  *         required: false
  *         schema:
  *           type: boolean
+ *       - name: busqueda
+ *         in: query
+ *         required: false
+ *         description: >-
+ *           Texto a buscar (sin distinguir mayúsculas) en la especialidad o en
+ *           nombre, apellido y especialidad del profesional. Si es un número,
+ *           también busca por id de tarifa o de profesional.
+ *         schema:
+ *           type: string
+ *           maxLength: 100
+ *           example: kinesio
  *     responses:
  *       '200':
  *         description: Listado ordenado por fechaDesde descendente

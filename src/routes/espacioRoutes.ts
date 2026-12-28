@@ -63,6 +63,7 @@ router.get(
  *     tags:
  *       - Espacios
  *     summary: Lista espacios
+ *     description: Solo ADMIN o PROFESIONAL.
  *     security:
  *       - bearerAuth: []
  *     parameters:
@@ -90,6 +91,16 @@ router.get(
  *           enum:
  *             - ADELANTE
  *             - ATRAS
+ *       - name: busqueda
+ *         in: query
+ *         required: false
+ *         description: >-
+ *           Texto a buscar en el nombre del espacio. Si es un número, también
+ *           busca por id.
+ *         schema:
+ *           type: string
+ *           maxLength: 100
+ *           example: sala
  *     responses:
  *       '200':
  *         description: Listado de espacios.
@@ -103,8 +114,15 @@ router.get(
  *         $ref: '#/components/responses/DatosInvalidos'
  *       '401':
  *         $ref: '#/components/responses/NoAutenticado'
+ *       '403':
+ *         $ref: '#/components/responses/SinPermisos'
  */
-router.get('/', verificarToken, espacioController.listar)
+router.get(
+    '/',
+    verificarToken,
+    verificarRol('ADMIN', 'PROFESIONAL'),
+    espacioController.listar,
+)
 
 /**
  * @openapi
@@ -113,6 +131,7 @@ router.get('/', verificarToken, espacioController.listar)
  *     tags:
  *       - Espacios
  *     summary: Obtiene un espacio por ID
+ *     description: Solo ADMIN o PROFESIONAL.
  *     security:
  *       - bearerAuth: []
  *     parameters:
@@ -134,10 +153,17 @@ router.get('/', verificarToken, espacioController.listar)
  *         $ref: '#/components/responses/DatosInvalidos'
  *       '401':
  *         $ref: '#/components/responses/NoAutenticado'
+ *       '403':
+ *         $ref: '#/components/responses/SinPermisos'
  *       '404':
  *         $ref: '#/components/responses/NoEncontrado'
  */
-router.get('/:id', verificarToken, espacioController.buscarPorId)
+router.get(
+    '/:id',
+    verificarToken,
+    verificarRol('ADMIN', 'PROFESIONAL'),
+    espacioController.buscarPorId,
+)
 
 /**
  * @openapi

@@ -6,6 +6,8 @@ import {
     registrarEstudio,
     modificarArchivo,
     obtenerArchivo,
+    actualizarEstudio,
+    eliminarEstudio,
 } from '../controllers/estudioController.js'
 import { verificarToken } from '../middlewares/authMiddleware.js'
 import { verificarRol } from '../middlewares/rolMiddleware.js'
@@ -20,9 +22,23 @@ const router = Router()
  *     tags:
  *       - Estudios
  *     summary: Lista todos los estudios
- *     description: Solo ADMIN o PROFESIONAL. Ordenados por fecha descendente.
+ *     description: >
+ *       Solo ADMIN o PROFESIONAL. Ordenados por fecha descendente. Cada estudio
+ *       incluye su paciente (id, nombre y apellido).
  *     security:
  *       - bearerAuth: []
+ *     parameters:
+ *       - name: busqueda
+ *         in: query
+ *         required: false
+ *         description: >-
+ *           Texto a buscar (sin distinguir mayúsculas) en tipo, descripción,
+ *           fecha (AAAA-MM-DD) o nombre y apellido del paciente. Si es un
+ *           número, también busca por id del estudio o del paciente.
+ *         schema:
+ *           type: string
+ *           maxLength: 100
+ *           example: radiografia
  *     responses:
  *       '200':
  *         description: Listado de estudios.
@@ -32,6 +48,8 @@ const router = Router()
  *               type: array
  *               items:
  *                 $ref: '#/components/schemas/Estudio'
+ *       '400':
+ *         $ref: '#/components/responses/DatosInvalidos'
  *       '401':
  *         $ref: '#/components/responses/NoAutenticado'
  *       '403':
@@ -109,6 +127,17 @@ router.get(
  *         schema:
  *           type: integer
  *           minimum: 1
+ *       - name: busqueda
+ *         in: query
+ *         required: false
+ *         description: >-
+ *           Texto a buscar (sin distinguir mayúsculas) en tipo, descripción o
+ *           fecha (AAAA-MM-DD) de los estudios del paciente. Si es un número,
+ *           también busca por id del estudio.
+ *         schema:
+ *           type: string
+ *           maxLength: 100
+ *           example: hemograma
  *     responses:
  *       '200':
  *         description: Estudios del paciente.
@@ -278,6 +307,101 @@ router.get(
     verificarToken,
     verificarRol('ADMIN', 'PROFESIONAL', 'PACIENTE'),
     obtenerArchivo,
+)
+
+/**
+ * @openapi
+ * /estudios/{id}:
+ *   put:
+ *     tags:
+ *       - Estudios
+ *     summary: Actualiza un estudio
+ *     description: >
+ *       ADMIN o PACIENTE (solo su propio estudio). Se pueden editar tipo,
+ *       fecha y descripción.
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - name: id
+ *         in: path
+ *         required: true
+ *         description: ID numérico del estudio.
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               tipo:
+ *                 type: string
+ *                 maxLength: 100
+ *               fecha:
+ *                 type: string
+ *                 format: date
+ *               descripcion:
+ *                 type: string
+ *     responses:
+ *       '200':
+ *         description: Estudio actualizado.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Estudio'
+ *       '400':
+ *         $ref: '#/components/responses/DatosInvalidos'
+ *       '401':
+ *         $ref: '#/components/responses/NoAutenticado'
+ *       '403':
+ *         $ref: '#/components/responses/SinPermisos'
+ *       '404':
+ *         $ref: '#/components/responses/NoEncontrado'
+ */
+router.put(
+    '/:id',
+    verificarToken,
+    verificarRol('ADMIN', 'PACIENTE'),
+    actualizarEstudio,
+)
+
+/**
+ * @openapi
+ * /estudios/{id}:
+ *   delete:
+ *     tags:
+ *       - Estudios
+ *     summary: Elimina un estudio
+ *     description: >
+ *       ADMIN o PACIENTE (solo su propio estudio). También se eliminan sus
+ *       autorizaciones y, si tiene, su archivo del storage.
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - name: id
+ *         in: path
+ *         required: true
+ *         description: ID numérico del estudio.
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *     responses:
+ *       '200':
+ *         description: Estudio eliminado.
+ *       '401':
+ *         $ref: '#/components/responses/NoAutenticado'
+ *       '403':
+ *         $ref: '#/components/responses/SinPermisos'
+ *       '404':
+ *         $ref: '#/components/responses/NoEncontrado'
+ */
+router.delete(
+    '/:id',
+    verificarToken,
+    verificarRol('ADMIN', 'PACIENTE'),
+    eliminarEstudio,
 )
 
 export default router

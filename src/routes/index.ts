@@ -13,6 +13,7 @@ import tarifaProfesionalRoutes from './tarifaProfesionalRoutes.js'
 import pagoProfesionalRoutes from './pagoProfesionalRoutes.js'
 import agendaRoutes from './agendaRoutes.js'
 import turnoRoutes from './turnoRoutes.js'
+import estadisticaRoutes from './estadisticaRoutes.js'
 
 const router = Router()
 
@@ -35,5 +36,6 @@ router.use('/estudios', estudioRoutes)
 router.use('/autorizacionestudios', autorizacionEstudioRoutes)
 router.use('/agendas', agendaRoutes)
 router.use('/turnos', turnoRoutes)
+router.use('/estadisticas', estadisticaRoutes)
 
 export default router

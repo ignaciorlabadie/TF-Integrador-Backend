@@ -1,15 +1,24 @@
-import { UniqueConstraintError } from 'sequelize'
-import type { Transaction } from 'sequelize'
+import { Op, cast, col, where } from 'sequelize'
+import type { Transaction, WhereOptions } from 'sequelize'
 
-import Usuario from '../models/Usuario.js'
+import { Usuario } from '../models/index.js'
 import { ATRIBUTOS_USUARIO_PUBLICOS } from '../models/atributosUsuario.js'
 import type { CrearUsuario } from '../types/CrearUsuario.js'
 import type { ActualizarUsuario } from '../types/ActualizarUsuario.js'
 import { AppError } from '../errors/AppError.js'
 import { MENSAJES } from '../errors/mensajes.js'
-import { hashPassword } from '../utils/passwords.js'
+import { hashPassword, verificarPassword } from '../utils/passwords.js'
 import { normalizarEmail } from '../utils/validacion.js'
-import { enviarEmailBienvenida } from './emailService.js'
+import { esDuplicadoDe } from '../utils/erroresDb.js'
+import { esNumeroEntero, patronContiene } from '../utils/busqueda.js'
+import {
+    generarTokenReseteo,
+    obtenerTtlVerificacionEmailHoras,
+} from '../utils/tokens.js'
+import {
+    enviarEmailBienvenida,
+    enviarEmailVerificacion,
+} from './emailService.js'
 
 const atributosUsuario = {
     attributes: ATRIBUTOS_USUARIO_PUBLICOS,
@@ -25,10 +34,63 @@ function opcionesTransaccion(transaction?: Transaction): {
     return { transaction }
 }
 
+function filtroBusqueda(busqueda?: string): { where?: WhereOptions } {
+    if (!busqueda) {
+        return {}
+    }
+
+    const patron = { [Op.iLike]: patronContiene(busqueda) }
+    const condiciones: WhereOptions[] = [
+        { email: patron },
+        // rol es un ENUM: hay que castearlo a texto para usar ILIKE
+        where(cast(col('rol'), 'TEXT'), patron),
+    ]
+
+    const termino = busqueda.toLowerCase()
+
+    if (termino === 'activo') {
+        condiciones.push({ activo: true })
+    } else if (termino === 'inactivo') {
+        condiciones.push({ activo: false })
+    }
+
+    if (esNumeroEntero(busqueda)) {
+        condiciones.push({ id: Number(busqueda) })
+    }
+
+    return { where: { [Op.or]: condiciones } }
+}
+
+/** Token y vencimiento para confirmar un email (cuenta nueva o email cambiado). */
+function nuevaVerificacionEmail() {
+    const { token, hash } = generarTokenReseteo()
+
+    return {
+        token,
+        hash,
+        expiresAt: new Date(
+            Date.now() + obtenerTtlVerificacionEmailHoras() * 60 * 60 * 1000,
+        ),
+    }
+}
+
+/**
+ * Nadie puede desactivar su propia cuenta. Como solo un ADMIN activo puede
+ * desactivar cuentas (verificarToken rechaza las inactivas), esto también
+ * garantiza que siempre quede al menos un ADMIN activo.
+ */
+function validarNoEsAutodesactivacion(id: number, actorId?: number) {
+    if (actorId !== undefined && id === actorId) {
+        throw new AppError(409, MENSAJES.NO_PUEDE_DESACTIVARSE)
+    }
+}
+
 export class UsuarioService {
-    async listar() {
+    async listar(busqueda?: string) {
         return Usuario.findAll({
             ...atributosUsuario,
+            ...filtroBusqueda(busqueda),
+            order: [['id', 'ASC']],
         })
     }
 
@@ -64,8 +126,12 @@ export class UsuarioService {
 
         const passwordHasheada = await hashPassword(datos.password)
 
+        // Toda cuenta nueva arranca sin verificar: el link del email de
+        // bienvenida la habilita para iniciar sesión.
+        const verificacion = nuevaVerificacionEmail()
+
         try {
-            return await Usuario.create(
+            const usuario = await Usuario.create(
                 {
                     email,
                     password: passwordHasheada,
@@ -73,11 +139,16 @@ export class UsuarioService {
                     ...(datos.activo !== undefined
                         ? { activo: datos.activo }
                         : {}),
+                    emailVerificado: false,
+                    verificacionEmailTokenHash: verificacion.hash,
+                    verificacionEmailExpiresAt: verificacion.expiresAt,
                 },
                 opcionesTransaccion(opciones.transaction),
             )
+
+            return { usuario, tokenVerificacion: verificacion.token }
         } catch (error) {
-            if (error instanceof UniqueConstraintError) {
+            if (esDuplicadoDe(error, 'email')) {
                 throw new AppError(409, MENSAJES.EMAIL_YA_REGISTRADO)
             }
 
@@ -86,18 +157,20 @@ export class UsuarioService {
     }
 
     async crear(datos: CrearUsuario) {
-        const usuario = await this.crearCuenta({
+        const { usuario, tokenVerificacion } = await this.crearCuenta({
             email: datos.email,
             password: datos.password,
             rol: datos.rol,
             ...(datos.activo !== undefined ? { activo: datos.activo } : {}),
         })
 
-        if (usuario.activo) {
-            enviarEmailBienvenida(usuario.email).catch((error) => {
+        // Se envía aunque la cuenta se cree inactiva: la verificación del
+        // email es necesaria igual para iniciar sesión cuando se reactive.
+        enviarEmailBienvenida(usuario.email, tokenVerificacion).catch(
+            (error) => {
                 console.error('No se pudo enviar el email de bienvenida', error)
-            })
-        }
+            },
+        )
 
         return {
             id: usuario.id,
@@ -107,12 +180,29 @@ export class UsuarioService {
         }
     }
 
-    async actualizar(id: number, datos: ActualizarUsuario) {
+    /**
+     * @param actorId usuario que hace el cambio (el del token), para impedir
+     *   que se desactive a sí mismo.
+     */
+    async actualizar(id: number, datos: ActualizarUsuario, actorId?: number) {
+        if (datos.activo === false) {
+            validarNoEsAutodesactivacion(id, actorId)
+        }
+
         const usuario = await Usuario.findByPk(id)
 
         if (!usuario) {
             throw new AppError(404, 'Usuario no encontrado')
         }
+
+        if (
+            datos.passwordActual !== undefined &&
+            !(await verificarPassword(datos.passwordActual, usuario.password))
+        ) {
+            throw new AppError(400, MENSAJES.PASSWORD_ACTUAL_INCORRECTA)
+        }
+
+        let tokenVerificacion: string | undefined
 
         if (datos.email !== undefined) {
             const email = normalizarEmail(datos.email)
@@ -125,7 +215,17 @@ export class UsuarioService {
                 throw new AppError(409, MENSAJES.EMAIL_YA_REGISTRADO)
             }
 
-            usuario.email = email
+            // Un email nuevo hay que confirmarlo igual que en el alta: hasta
+            // entonces la cuenta no puede iniciar sesión.
+            if (email !== usuario.email) {
+                const verificacion = nuevaVerificacionEmail()
+
+                usuario.email = email
+                usuario.emailVerificado = false
+                usuario.verificacionEmailTokenHash = verificacion.hash
+                usuario.verificacionEmailExpiresAt = verificacion.expiresAt
+                tokenVerificacion = verificacion.token
+            }
         }
 
         if (datos.activo !== undefined) {
@@ -139,11 +239,22 @@ export class UsuarioService {
         try {
             await usuario.save()
         } catch (error) {
-            if (error instanceof UniqueConstraintError) {
+            if (esDuplicadoDe(error, 'email')) {
                 throw new AppError(409, MENSAJES.EMAIL_YA_REGISTRADO)
             }
 
             throw error
+        }
+
+        if (tokenVerificacion !== undefined) {
+            enviarEmailVerificacion(usuario.email, tokenVerificacion).catch(
+                (error) => {
+                    console.error(
+                        'No se pudo enviar el email de verificación',
+                        error,
+                    )
+                },
+            )
         }
 
         return Usuario.findByPk(id, {
@@ -151,7 +262,9 @@ export class UsuarioService {
         })
     }
 
-    async desactivar(id: number) {
+    async desactivar(id: number, actorId?: number) {
+        validarNoEsAutodesactivacion(id, actorId)
+
         // El usuario no se elimina, cambia el campo 'activo' a false.
         const usuario = await Usuario.findByPk(id)
 

@@ -22,6 +22,12 @@ const usuarioSchema = {
             example: 'ADMIN',
         },
         activo: { type: 'boolean', example: true },
+        emailVerificado: {
+            type: 'boolean',
+            description:
+                'false hasta que el usuario confirma su email con el link de bienvenida.',
+            example: true,
+        },
         createdAt: {
             type: 'string',
             format: 'date-time',
@@ -81,8 +87,8 @@ const pacienteSchema = {
 const pacienteResumenSchema = {
     type: 'object',
     description:
-        'Vista reducida del paciente incluida en el detalle de un estudio.',
-    required: ['id', 'nombre', 'apellido', 'dni'],
+        'Vista reducida del paciente incluida en el detalle de un estudio. En el listado de estudios no incluye el DNI.',
+    required: ['id', 'nombre', 'apellido'],
     properties: {
         id: { type: 'integer', example: 1 },
         nombre: { type: 'string', example: 'Juan' },
@@ -234,6 +240,37 @@ const profesionalSchema = {
         ...timestamps,
         usuario: { $ref: '#/components/schemas/Usuario' },
     },
+}
+
+const profesionalEstadistica = {
+    type: 'object',
+    required: ['id', 'nombre', 'apellido'],
+    properties: {
+        id: { type: 'integer', example: 2 },
+        nombre: { type: 'string', example: 'Maria' },
+        apellido: { type: 'string', example: 'Lopez' },
+    },
+}
+
+// Respuesta común de /estadisticas: el rango consultado y un dato por
+// día, mes o profesional.
+function estadisticaConRango(propiedadesDato: Record<string, unknown>) {
+    return {
+        type: 'object',
+        required: ['desde', 'hasta', 'datos'],
+        properties: {
+            desde: { type: 'string', format: 'date', example: '2026-12-14' },
+            hasta: { type: 'string', format: 'date', example: '2026-12-20' },
+            datos: {
+                type: 'array',
+                items: {
+                    type: 'object',
+                    required: Object.keys(propiedadesDato),
+                    properties: propiedadesDato,
+                },
+            },
+        },
+    }
 }
 
 const profesionalPublicoSchema = {
@@ -1000,7 +1037,8 @@ const autorizacionEstudioSchema = {
         },
         estudio: {
             type: 'object',
-            description: 'Estudio autorizado, incluido en el detalle.',
+            description:
+                'Estudio autorizado, incluido en el detalle y en el listado.',
             properties: {
                 id: idEntero,
                 tipo: { type: 'string', example: 'Radiografía' },
@@ -1008,7 +1046,8 @@ const autorizacionEstudioSchema = {
         },
         profesional: {
             type: 'object',
-            description: 'Profesional autorizado, incluido en el detalle.',
+            description:
+                'Profesional autorizado, incluido en el detalle y en el listado.',
             properties: {
                 id: idEntero,
                 nombre: { type: 'string', example: 'Ana' },
@@ -1063,7 +1102,7 @@ const options = {
             {
                 name: 'Usuarios',
                 description:
-                    'Gestión de cuentas. El alta de pacientes se realiza en POST /pacientes.',
+                    'Gestión de cuentas. El alta de pacientes se realiza en POST /pacientes (registro público) o POST /pacientes/admin (ADMIN).',
             },
             {
                 name: 'Pacientes',
@@ -1113,6 +1152,10 @@ const options = {
                 name: 'Autorizaciones de estudio',
                 description:
                     'Autorizaciones de acceso a estudios por profesional.',
+            },
+            {
+                name: 'Estadísticas',
+                description: 'Indicadores de turnos para el panel del ADMIN.',
             },
         ],
         components: {
@@ -1218,6 +1261,13 @@ const options = {
                                 'Nueva contraseña de 8 a 72 caracteres.',
                             example: 'NuevaPassword123',
                         },
+                        passwordActual: {
+                            type: 'string',
+                            format: 'password',
+                            description:
+                                'Contraseña actual. Obligatoria cuando el usuario cambia su propio email o contraseña; un ADMIN que edita otra cuenta no la envía.',
+                            example: 'Password123',
+                        },
                         activo: {
                             type: 'boolean',
                             description: 'Solo un ADMIN puede modificarlo.',
@@ -1237,6 +1287,11 @@ const options = {
                             type: 'string',
                             format: 'password',
                             example: 'Password123',
+                        },
+                        recaptchaToken: {
+                            type: 'string',
+                            description:
+                                'Token de Google reCAPTCHA v2. Obligatorio salvo con RECAPTCHA_HABILITADO=false.',
                         },
                     },
                 },
@@ -1282,6 +1337,18 @@ const options = {
                         },
                     },
                 },
+                VerificarEmailRequest: {
+                    type: 'object',
+                    required: ['token'],
+                    properties: {
+                        token: {
+                            type: 'string',
+                            description:
+                                'Token del link de verificación recibido por email.',
+                            example: 'token-recibido-por-email',
+                        },
+                    },
+                },
                 CrearPacienteRequest: {
                     type: 'object',
                     required: [
@@ -1294,7 +1361,14 @@ const options = {
                         'fechaNacimiento',
                         'direccion',
                     ],
-                    properties: datosPaciente,
+                    properties: {
+                        ...datosPaciente,
+                        recaptchaToken: {
+                            type: 'string',
+                            description:
+                                'Token de Google reCAPTCHA v2. Obligatorio salvo con RECAPTCHA_HABILITADO=false.',
+                        },
+                    },
                 },
                 ActualizarPacienteRequest: actualizarPacienteSchema,
                 Paciente: pacienteSchema,
@@ -1368,6 +1442,34 @@ const options = {
                 },
                 Turno: turnoSchema,
                 CrearTurnoRequest: crearTurnoSchema,
+                EstadisticaCanceladosPorMes: estadisticaConRango({
+                    mes: { type: 'string', example: '2026-12' },
+                    cantidad: { type: 'integer', example: 3 },
+                }),
+                EstadisticaTurnosPorDia: estadisticaConRango({
+                    fecha: {
+                        type: 'string',
+                        format: 'date',
+                        example: '2026-12-14',
+                    },
+                    cantidad: { type: 'integer', example: 8 },
+                }),
+                EstadisticaProfesionalTopPorDia: estadisticaConRango({
+                    fecha: {
+                        type: 'string',
+                        format: 'date',
+                        example: '2026-12-14',
+                    },
+                    cantidad: { type: 'integer', example: 5 },
+                    profesional: {
+                        ...profesionalEstadistica,
+                        nullable: true,
+                    },
+                }),
+                EstadisticaTurnosPorProfesional: estadisticaConRango({
+                    profesional: profesionalEstadistica,
+                    cantidad: { type: 'integer', example: 12 },
+                }),
                 HorarioLibre: {
                     type: 'object',
                     required: ['agendaId', 'hora'],

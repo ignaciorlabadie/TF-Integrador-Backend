@@ -23,8 +23,8 @@ afterEach(() => {
 })
 
 describe('enviarEmailBienvenida', () => {
-    it('debe enviar la bienvenida con el link al login', async () => {
-        await enviarEmailBienvenida('paciente@example.com', 'Ana')
+    it('debe enviar la bienvenida con el link de verificación', async () => {
+        await enviarEmailBienvenida('paciente@example.com', 'token123', 'Ana')
 
         expect(fetchMock).toHaveBeenCalledTimes(1)
 
@@ -32,7 +32,9 @@ describe('enviarEmailBienvenida', () => {
         const body = JSON.parse((opciones as { body: string }).body)
 
         expect(url).toBe('https://api.brevo.com/v3/smtp/email')
-        expect(body.subject).toBe('Bienvenido al Trabajo Final Integrador')
+        expect(body.subject).toBe(
+            'Confirmá tu email - Trabajo Final Integrador',
+        )
         expect(body.to).toEqual([{ email: 'paciente@example.com' }])
         expect(body.sender).toEqual({
             name: 'Sistema de Turnos',
@@ -41,12 +43,16 @@ describe('enviarEmailBienvenida', () => {
         expect(body.htmlContent).toContain('Hola Ana,')
         expect(body.textContent).toContain('Trabajo Final Integrador')
         expect(body.textContent).toContain(
-            'https://trabajo-final-integrador.netlify.app/login',
+            'https://trabajo-final-integrador.netlify.app/verificar-email?token=token123',
         )
+        expect(body.htmlContent).toContain(
+            'href="https://trabajo-final-integrador.netlify.app/verificar-email?token=token123"',
+        )
+        expect(body.textContent).toContain('El enlace vence en 48 horas.')
     })
 
     it('debe usar un saludo genérico si no recibe nombre', async () => {
-        await enviarEmailBienvenida('profesional@example.com')
+        await enviarEmailBienvenida('profesional@example.com', 'token123')
 
         const [, opciones] = fetchMock.mock.calls[0]!
         const body = JSON.parse((opciones as { body: string }).body)
@@ -67,7 +73,7 @@ describe('enviarEmailBienvenida', () => {
 
         try {
             await expect(
-                enviarEmailBienvenida('paciente@example.com'),
+                enviarEmailBienvenida('paciente@example.com', 'token123'),
             ).rejects.toMatchObject({
                 statusCode: 502,
                 message: 'Brevo respondió 401: {"message":"Key not found"}',

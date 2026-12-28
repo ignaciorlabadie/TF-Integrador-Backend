@@ -16,6 +16,7 @@ import {
     autorizarProfesionalService,
     buscarAutorizacionPorId,
     listarAutorizaciones,
+    listarAutorizacionesPorPaciente,
     revocarProfesionalService,
     verificarVigenciaService,
 } from '../../src/services/autorizacionEstudioService.js'
@@ -29,8 +30,21 @@ describe('autorizacionEstudioService', () => {
         vi.useRealTimers()
     })
 
+    const includeProfesional = {
+        model: profesionalModel,
+        as: 'profesional',
+        attributes: ['id', 'nombre', 'apellido', 'especialidad'],
+    }
+
+    function condicionesBusqueda() {
+        const opciones = vi.mocked(autorizacionEstudioModel.findAll).mock
+            .calls[0]?.[0]
+
+        return (opciones?.where as Record<symbol, unknown[]>)[Op.or]
+    }
+
     describe('listarAutorizaciones', () => {
-        it('debe listar todas las autorizaciones', async () => {
+        it('debe listar todas las autorizaciones con su estudio y profesional', async () => {
             const autorizaciones = [{ id: 1 }, { id: 2 }]
             vi.mocked(autorizacionEstudioModel.findAll).mockResolvedValue(
                 autorizaciones as never,
@@ -38,8 +52,95 @@ describe('autorizacionEstudioService', () => {
 
             const resultado = await listarAutorizaciones()
 
-            expect(autorizacionEstudioModel.findAll).toHaveBeenCalledWith()
+            expect(autorizacionEstudioModel.findAll).toHaveBeenCalledWith({
+                include: [
+                    {
+                        model: estudioModel,
+                        as: 'estudio',
+                        attributes: ['id', 'tipo'],
+                    },
+                    includeProfesional,
+                ],
+                order: [['id', 'ASC']],
+            })
             expect(resultado).toBe(autorizaciones)
+        })
+
+        it('debe buscar por tipo de estudio y nombre/apellido del profesional', async () => {
+            vi.mocked(autorizacionEstudioModel.findAll).mockResolvedValue(
+                [] as never,
+            )
+
+            await listarAutorizaciones('gomez')
+
+            const condiciones = condicionesBusqueda()
+
+            expect(condiciones).toEqual(
+                expect.arrayContaining([
+                    { '$estudio.tipo$': { [Op.iLike]: '%gomez%' } },
+                    { '$profesional.nombre$': { [Op.iLike]: '%gomez%' } },
+                    { '$profesional.apellido$': { [Op.iLike]: '%gomez%' } },
+                ]),
+            )
+            expect(condiciones).not.toContainEqual({ id: expect.anything() })
+        })
+
+        it('debe buscar también por id de autorización o de estudio si el término es numérico', async () => {
+            vi.mocked(autorizacionEstudioModel.findAll).mockResolvedValue(
+                [] as never,
+            )
+
+            await listarAutorizaciones('12')
+
+            expect(condicionesBusqueda()).toEqual(
+                expect.arrayContaining([{ id: 12 }, { estudioId: 12 }]),
+            )
+        })
+    })
+
+    describe('listarAutorizacionesPorPaciente', () => {
+        it('debe limitar a los estudios del paciente', async () => {
+            vi.mocked(autorizacionEstudioModel.findAll).mockResolvedValue(
+                [] as never,
+            )
+
+            await listarAutorizacionesPorPaciente(5)
+
+            expect(autorizacionEstudioModel.findAll).toHaveBeenCalledWith({
+                include: [
+                    {
+                        model: estudioModel,
+                        as: 'estudio',
+                        attributes: ['id', 'tipo'],
+                        where: { pacienteId: 5 },
+                        required: true,
+                    },
+                    includeProfesional,
+                ],
+                order: [['id', 'ASC']],
+            })
+        })
+
+        it('debe combinar el paciente con la búsqueda', async () => {
+            vi.mocked(autorizacionEstudioModel.findAll).mockResolvedValue(
+                [] as never,
+            )
+
+            await listarAutorizacionesPorPaciente(5, 'eco')
+
+            const opciones = vi.mocked(autorizacionEstudioModel.findAll).mock
+                .calls[0]?.[0]
+
+            expect(opciones?.include).toContainEqual(
+                expect.objectContaining({
+                    as: 'estudio',
+                    where: { pacienteId: 5 },
+                    required: true,
+                }),
+            )
+            expect(condicionesBusqueda()).toContainEqual({
+                '$estudio.tipo$': { [Op.iLike]: '%eco%' },
+            })
         })
     })
 

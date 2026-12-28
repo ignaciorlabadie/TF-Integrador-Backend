@@ -235,23 +235,24 @@ por el proyecto. Según el entorno, se agrupan de la siguiente manera.
 
 #### Producción (Render)
 
-| Variable                    | Descripción                                                                                                                                                   | Default / obligatoriedad                                                        |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| `NODE_ENV`                  | `production` en Render. Solo con `development` se registra el SQL; fuera de `development` se exige Supabase y con `test` no corren recordatorios              | Opcional; si falta, Supabase interpreta `development`                           |
-| `PORT`                      | Puerto HTTP del servidor                                                                                                                                      | `3000` (Render normalmente lo inyecta)                                          |
-| `DATABASE_URL`              | Cadena de conexión a PostgreSQL (Neon). Tiene prioridad sobre `DB_*` y fuerza SSL con `rejectUnauthorized: true`                                              | Obligatoria en Render; sin ella se intenta `localhost` y el servidor no escucha |
-| `JWT_SECRET`                | Clave para firmar y verificar los tokens JWT                                                                                                                  | Obligatoria al iniciar sesión y en rutas protegidas; no se valida al arrancar   |
-| `JWT_EXPIRES_IN`            | Duración del token JWT                                                                                                                                        | `1d`                                                                            |
-| `BCRYPT_SALT_ROUNDS`        | Rondas de hash de bcrypt                                                                                                                                      | `10`; solo se aceptan enteros entre `4` y `15`, si no se usa `10`               |
-| `FRONTEND_URL`              | Base del frontend para los enlaces de recuperación (`/reset-password`) y bienvenida (`/login`). En producción: `https://trabajo-final-integrador.netlify.app` | Necesaria para esos emails; se ignoran las barras finales                       |
-| `RESET_TOKEN_TTL_MINUTES`   | Minutos de validez del token de recuperación                                                                                                                  | `30`; debe ser entero positivo, si no se usa `30`                               |
-| `BREVO_API_KEY`             | API key de Brevo para enviar emails                                                                                                                           | Opcional para arrancar; sin ella los envíos fallan y se registran en consola    |
-| `EMAIL_FROM`                | Remitente verificado en Brevo                                                                                                                                 | Necesario para enviar emails                                                    |
-| `EMAIL_FROM_NAME`           | Nombre visible del remitente                                                                                                                                  | `Sistema de Turnos`                                                             |
-| `SUPABASE_URL`              | URL del proyecto de Supabase (estudios)                                                                                                                       | Obligatoria fuera de `development`; en local, sin ella los uploads dan `503`    |
-| `SUPABASE_SERVICE_ROLE_KEY` | Service role key de Supabase (estudios)                                                                                                                       | Igual que `SUPABASE_URL`                                                        |
-| `SUPABASE_BUCKET`           | Bucket de almacenamiento de estudios                                                                                                                          | `estudios-medicos`                                                              |
-| `SUPABASE_SIGNED_URL_TTL`   | Segundos de validez de las URLs firmadas                                                                                                                      | `3600` (se convierte con `Number()`)                                            |
+| Variable                       | Descripción                                                                                                                                                                        | Default / obligatoriedad                                                        |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `NODE_ENV`                     | `production` en Render. Solo con `development` se registra el SQL; fuera de `development` se exige Supabase y con `test` no corren recordatorios                                   | Opcional; si falta, Supabase interpreta `development`                           |
+| `PORT`                         | Puerto HTTP del servidor                                                                                                                                                           | `3000` (Render normalmente lo inyecta)                                          |
+| `DATABASE_URL`                 | Cadena de conexión a PostgreSQL (Neon). Tiene prioridad sobre `DB_*` y fuerza SSL con `rejectUnauthorized: true`                                                                   | Obligatoria en Render; sin ella se intenta `localhost` y el servidor no escucha |
+| `JWT_SECRET`                   | Clave para firmar y verificar los tokens JWT                                                                                                                                       | Obligatoria al iniciar sesión y en rutas protegidas; no se valida al arrancar   |
+| `JWT_EXPIRES_IN`               | Duración del token JWT                                                                                                                                                             | `1d`                                                                            |
+| `BCRYPT_SALT_ROUNDS`           | Rondas de hash de bcrypt                                                                                                                                                           | `10`; solo se aceptan enteros entre `4` y `15`, si no se usa `10`               |
+| `FRONTEND_URL`                 | Base del frontend para los enlaces de recuperación (`/reset-password`) y verificación de email (`/verificar-email`). En producción: `https://trabajo-final-integrador.netlify.app` | Necesaria para esos emails; se ignoran las barras finales                       |
+| `RESET_TOKEN_TTL_MINUTES`      | Minutos de validez del token de recuperación                                                                                                                                       | `30`; debe ser entero positivo, si no se usa `30`                               |
+| `VERIFICACION_EMAIL_TTL_HORAS` | Horas de validez del enlace de verificación de email                                                                                                                               | `48`; debe ser entero positivo, si no se usa `48`                               |
+| `BREVO_API_KEY`                | API key de Brevo para enviar emails                                                                                                                                                | Opcional para arrancar; sin ella los envíos fallan y se registran en consola    |
+| `EMAIL_FROM`                   | Remitente verificado en Brevo                                                                                                                                                      | Necesario para enviar emails                                                    |
+| `EMAIL_FROM_NAME`              | Nombre visible del remitente                                                                                                                                                       | `Sistema de Turnos`                                                             |
+| `SUPABASE_URL`                 | URL del proyecto de Supabase (estudios)                                                                                                                                            | Obligatoria fuera de `development`; en local, sin ella los uploads dan `503`    |
+| `SUPABASE_SERVICE_ROLE_KEY`    | Service role key de Supabase (estudios)                                                                                                                                            | Igual que `SUPABASE_URL`                                                        |
+| `SUPABASE_BUCKET`              | Bucket de almacenamiento de estudios                                                                                                                                               | `estudios-medicos`                                                              |
+| `SUPABASE_SIGNED_URL_TTL`      | Segundos de validez de las URLs firmadas                                                                                                                                           | `3600` (se convierte con `Number()`)                                            |
 
 > `SUPABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY` son obligatorias cuando
 > `NODE_ENV` no es `development`: la aplicación no inicia si faltan. En
@@ -299,6 +300,34 @@ Estas variables se leen de `.env.e2e` (o del entorno) y las usan
 
 `.env.example` deja los recordatorios deshabilitados en local porque requieren
 Brevo para enviar emails.
+
+#### Google reCAPTCHA v2
+
+`POST /api/auth/login` y `POST /api/pacientes` (registro) exigen un token de
+reCAPTCHA v2 (casilla "No soy un robot") en el campo `recaptchaToken` del body.
+El middleware `verificarRecaptcha` lo valida contra Google antes de llegar al
+controller.
+
+| Variable               | Descripción                                                                                  | Default / comportamiento                                                   |
+| ---------------------- | -------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| `RECAPTCHA_HABILITADO` | Activa la verificación. Solo el string exacto `false` la desactiva (tests y E2E)             | Habilitada si falta o tiene cualquier valor distinto de `false`            |
+| `RECAPTCHA_SECRET_KEY` | Secret key de reCAPTCHA v2 (consola de Google). Debe corresponder a la site key del frontend | Obligatoria si está habilitado; si falta, login y registro responden `500` |
+
+Para obtener las claves:
+
+1. Entrar a <https://www.google.com/recaptcha/admin/create> con una cuenta de
+   Google y elegir **reCAPTCHA v2 → casilla "No soy un robot"** (no v3 ni
+   invisible).
+2. En dominios, registrar `localhost` y el dominio del frontend en producción
+   (`trabajo-final-integrador.netlify.app`), sin protocolo ni puerto.
+3. Cargar la **clave secreta** en `RECAPTCHA_SECRET_KEY` (`.env` local y
+   Render) y la **clave del sitio** en `VITE_RECAPTCHA_SITE_KEY` del frontend.
+   Ambas tienen que ser del mismo par.
+4. Reiniciar el backend después de cambiar el `.env`.
+
+> La site key de prueba que publica Google ya no funciona: el widget muestra
+> "la clave del sitio web no es válida". Hay que usar claves propias, también en
+> desarrollo.
 
 #### pgAdmin (solo Docker local)
 
@@ -383,26 +412,53 @@ La documentación detallada de la API está en [`docs/`](./docs/README.md):
 - [Autorizaciones de estudio](./docs/autorizaciones-estudio.md): acceso de profesionales a estudios.
 - [Modelo de datos](./docs/modelo-datos.md): tablas, relaciones y diagrama ER.
 
+### Colección de Postman
+
+En [`docs/postman/`](./docs/postman/) están la colección con las operaciones
+de la API y un entorno para correrla en local:
+
+- `TF-Integrador-Backend.postman_collection.json`
+- `TF-Integrador-Backend.postman_environment.json` (entorno "TF Integrador - Local")
+
+Para usarla:
+
+1. Levantar la API con la base migrada y los seeders (ver [Ejecución](#ejecución)).
+2. Poner `RECAPTCHA_HABILITADO=false` en el `.env`: Postman no puede resolver
+   el reCAPTCHA del login y del registro de pacientes.
+3. Importar los dos archivos en Postman, seleccionar el entorno y ejecutar
+   **Auth > POST /auth/login**. El JWT queda guardado y lo usan el resto de los
+   requests.
+
+La colección se puede correr entera con el Runner y repetir: DNI, emails y
+fechas se generan en cada envío, y los `PATCH` y `DELETE` actúan sobre los
+registros que crea la propia colección, no sobre los de los seeders. La
+descripción de la colección detalla las respuestas esperables según el rol y
+los usuarios de prueba.
+
 ## Flujo de alta de usuarios
 
 El rol de una cuenta **no lo decide el cliente**: se define por el endpoint que
 se usa. Cada endpoint tiene una única semántica de rol.
 
-| Endpoint              | Acceso                 | Rol                                            | Crea                                           |
-| --------------------- | ---------------------- | ---------------------------------------------- | ---------------------------------------------- |
-| `POST /api/pacientes` | público                | `PACIENTE` (implícito)                         | `users` + `pacientes`, en una sola transacción |
-| `POST /api/usuarios`  | `Bearer` + rol `ADMIN` | `PROFESIONAL` o `ADMIN` (explícito en el body) | `users`                                        |
-| `GET /api/roles`      | público                | —                                              | — (lista los roles disponibles)                |
+| Endpoint                    | Acceso                 | Rol                                            | Crea                                           |
+| --------------------------- | ---------------------- | ---------------------------------------------- | ---------------------------------------------- |
+| `POST /api/pacientes`       | público                | `PACIENTE` (implícito)                         | `users` + `pacientes`, en una sola transacción |
+| `POST /api/pacientes/admin` | `Bearer` + rol `ADMIN` | `PACIENTE` (implícito)                         | `users` + `pacientes`, en una sola transacción |
+| `POST /api/usuarios`        | `Bearer` + rol `ADMIN` | `PROFESIONAL` o `ADMIN` (explícito en el body) | `users`                                        |
+| `GET /api/roles`            | público                | —                                              | — (lista los roles disponibles)                |
 
 Reglas principales:
 
 - El registro público es **únicamente** el de pacientes (`POST /api/pacientes`),
   que crea el usuario y su perfil juntos. Un paciente siempre tiene perfil.
+- Un administrador también puede dar de alta un paciente en
+  `POST /api/pacientes/admin`: hace lo mismo que el registro público, pero en
+  lugar de reCAPTCHA exige un token de `ADMIN`.
 - Las cuentas `PROFESIONAL` y `ADMIN` las crea un administrador autenticado
   en `POST /api/usuarios`. El body incluye `rol` y, opcionalmente, `activo: false`
   para pre-crear una cuenta inactiva.
 - Intentar dar de alta un paciente por `POST /api/usuarios` devuelve `400` con el
-  mensaje indicando que el alta de pacientes se hace en `POST /api/pacientes`.
+  mensaje indicando que el alta de pacientes se hace en `POST /api/pacientes/admin`.
 - El primer usuario `ADMIN` se crea con los seeders
   (`admin@tfi.local.com` / `Password123`).
 - La creación de usuario y perfil es atómica: si algo falla, no queda ni la
@@ -428,6 +484,20 @@ exista o no el email, y el token expira según `RESET_TOKEN_TTL_MINUTES`.
 
 El detalle del flujo, los payloads y las variables de entorno están en
 [`docs/auth.md`](./docs/auth.md).
+
+## Verificación de email
+
+Toda cuenta nueva se crea con `emailVerificado = false` y recibe un email de
+bienvenida con el enlace `${FRONTEND_URL}/verificar-email?token=...`. Hasta
+confirmarlo, el login responde `403`. El enlace es de un solo uso y vence
+según `VERIFICACION_EMAIL_TTL_HORAS` (48 por defecto). Si vence, restablecer
+la contraseña también verifica el email.
+
+| Endpoint                         | Acceso  | Descripción                    |
+| -------------------------------- | ------- | ------------------------------ |
+| `POST /api/auth/verificar-email` | público | Confirma el email con el token |
+
+Detalle en [`docs/auth.md`](./docs/auth.md#post-apiauthverificar-email).
 
 ## Estado del proyecto
 

@@ -9,12 +9,6 @@ vi.mock('../../src/models/index.js', async () => {
     return mocks.modelosMock()
 })
 
-vi.mock('../../src/models/Usuario.js', async () => {
-    const mocks = await import('../helpers/mocksModelos.js')
-
-    return { default: mocks.usuarioModel }
-})
-
 vi.mock('../../src/config/database.js', async () => {
     const mocks = await import('../helpers/mocksModelos.js')
 
@@ -32,6 +26,7 @@ import bcrypt from 'bcryptjs'
 import {
     profesionalModel,
     tarifaProfesionalModel,
+    simularCuentaActiva,
 } from '../helpers/mocksModelos.js'
 import app from '../../src/app.js'
 
@@ -114,6 +109,7 @@ const datosActualizacion = {
 
 beforeEach(() => {
     vi.resetAllMocks()
+    simularCuentaActiva()
     vi.stubEnv('JWT_SECRET', JWT_SECRET)
     vi.mocked(bcrypt.hash).mockResolvedValue('hash-de-prueba' as never)
 })
@@ -200,6 +196,97 @@ describe('GET /api/tarifas-profesional', () => {
     it('debe responder 400 ante un filtro vigente inválido', async () => {
         const respuesta = await request(app)
             .get('/api/tarifas-profesional?vigente=quizas')
+            .set('Authorization', auth('ADMIN'))
+
+        expect(respuesta.status).toBe(400)
+        expect(tarifaProfesionalModel.findAll).not.toHaveBeenCalled()
+    })
+
+    it('debe aplicar la búsqueda para ADMIN', async () => {
+        vi.mocked(tarifaProfesionalModel.findAll).mockResolvedValue([] as never)
+
+        const respuesta = await request(app)
+            .get('/api/tarifas-profesional?busqueda=kinesio')
+            .set('Authorization', auth('ADMIN'))
+
+        expect(respuesta.status).toBe(200)
+        expect(tarifaProfesionalModel.findAll).toHaveBeenCalledWith(
+            expect.objectContaining({
+                where: {
+                    [Op.and]: [
+                        {},
+                        expect.objectContaining({
+                            [Op.or]: expect.arrayContaining([
+                                { especialidad: { [Op.iLike]: '%kinesio%' } },
+                            ]),
+                        }),
+                    ],
+                },
+            }),
+        )
+    })
+
+    it('debe aplicar la búsqueda al PROFESIONAL en sus dos listados', async () => {
+        vi.mocked(profesionalModel.findOne).mockResolvedValue(
+            profesional as never,
+        )
+        vi.mocked(tarifaProfesionalModel.findAll).mockResolvedValue([] as never)
+
+        const respuesta = await request(app)
+            .get('/api/tarifas-profesional?busqueda=ana')
+            .set('Authorization', auth('PROFESIONAL'))
+
+        expect(respuesta.status).toBe(200)
+        expect(tarifaProfesionalModel.findAll).toHaveBeenCalledTimes(2)
+        expect(tarifaProfesionalModel.findAll).toHaveBeenNthCalledWith(
+            1,
+            expect.objectContaining({
+                where: {
+                    [Op.and]: [
+                        {
+                            alcance: 'PROFESIONAL',
+                            profesionalId: 5,
+                        },
+                        expect.objectContaining({
+                            [Op.or]: expect.arrayContaining([
+                                {
+                                    '$profesional.nombre$': {
+                                        [Op.iLike]: '%ana%',
+                                    },
+                                },
+                            ]),
+                        }),
+                    ],
+                },
+            }),
+        )
+        expect(tarifaProfesionalModel.findAll).toHaveBeenNthCalledWith(
+            2,
+            expect.objectContaining({
+                where: {
+                    [Op.and]: [
+                        {
+                            alcance: 'ESPECIALIDAD',
+                            especialidad: 'Kinesiología',
+                        },
+                        expect.objectContaining({
+                            [Op.or]: expect.arrayContaining([
+                                {
+                                    '$profesional.nombre$': {
+                                        [Op.iLike]: '%ana%',
+                                    },
+                                },
+                            ]),
+                        }),
+                    ],
+                },
+            }),
+        )
+    })
+
+    it('debe responder 400 si busqueda es demasiado larga', async () => {
+        const respuesta = await request(app)
+            .get(`/api/tarifas-profesional?busqueda=${'a'.repeat(101)}`)
             .set('Authorization', auth('ADMIN'))
 
         expect(respuesta.status).toBe(400)

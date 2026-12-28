@@ -1,16 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { UniqueConstraintError } from 'sequelize'
+import { Op, UniqueConstraintError } from 'sequelize'
 
 vi.mock('../../src/models/index.js', async () => {
     const mocks = await import('../helpers/mocksModelos.js')
 
     return mocks.modelosMock()
-})
-
-vi.mock('../../src/models/Usuario.js', async () => {
-    const mocks = await import('../helpers/mocksModelos.js')
-
-    return { default: mocks.usuarioModel }
 })
 
 vi.mock('../../src/config/database.js', async () => {
@@ -28,6 +22,7 @@ vi.mock('bcryptjs', () => ({
 
 vi.mock('../../src/services/emailService.js', () => ({
     enviarEmailBienvenida: vi.fn(),
+    enviarEmailVerificacion: vi.fn(),
 }))
 
 import bcrypt from 'bcryptjs'
@@ -41,6 +36,7 @@ import {
 
 import { enviarEmailBienvenida } from '../../src/services/emailService.js'
 import { pacienteService } from '../../src/services/pacienteService.js'
+import { MENSAJES } from '../../src/errors/mensajes.js'
 
 const datos = {
     email: 'paciente@example.com',
@@ -86,6 +82,10 @@ describe('pacienteService.crear', () => {
             {
                 email: 'paciente@example.com',
                 password: 'hash',
+                emailVerificado: false,
+                verificacionEmailTokenHash:
+                    expect.stringMatching(/^[a-f0-9]{64}$/),
+                verificacionEmailExpiresAt: expect.any(Date),
                 rol: 'PACIENTE',
             },
             { transaction: { id: 'transaccion-mock' } },
@@ -108,6 +108,7 @@ describe('pacienteService.crear', () => {
 
         expect(enviarEmailBienvenida).toHaveBeenCalledWith(
             'paciente@example.com',
+            expect.stringMatching(/^[a-f0-9]{64}$/),
             'Ana',
         )
     })
@@ -133,6 +134,7 @@ describe('pacienteService.crear', () => {
 
         expect(enviarEmailBienvenida).toHaveBeenCalledWith(
             'paciente@example.com',
+            expect.stringMatching(/^[a-f0-9]{64}$/),
             'Ana',
         )
     })
@@ -174,13 +176,24 @@ describe('pacienteService.crear', () => {
         vi.mocked(usuarioModel.findOne).mockResolvedValue(null)
         vi.mocked(usuarioModel.create).mockResolvedValue({ id: 10 } as never)
         vi.mocked(pacienteModel.create).mockRejectedValue(
-            new UniqueConstraintError({}),
+            new UniqueConstraintError({ fields: { dni: datos.dni } }),
         )
 
         await expect(pacienteService.crear(datos)).rejects.toMatchObject({
             statusCode: 409,
             message: 'El DNI ya está registrado',
         })
+    })
+
+    it('no informa como DNI duplicado una colisión de id del perfil', async () => {
+        const error = new UniqueConstraintError({ fields: { id: '1' } })
+
+        vi.mocked(pacienteModel.findOne).mockResolvedValue(null)
+        vi.mocked(usuarioModel.findOne).mockResolvedValue(null)
+        vi.mocked(usuarioModel.create).mockResolvedValue({ id: 10 } as never)
+        vi.mocked(pacienteModel.create).mockRejectedValue(error)
+
+        await expect(pacienteService.crear(datos)).rejects.toBe(error)
     })
 
     it('debe propagar un error inesperado al crear el perfil', async () => {
@@ -212,11 +225,51 @@ describe('pacienteService.listar', () => {
                             'password',
                             'resetPasswordTokenHash',
                             'resetPasswordExpiresAt',
+                            'verificacionEmailTokenHash',
+                            'verificacionEmailExpiresAt',
                         ],
                     },
                 },
             ],
             order: [['id', 'ASC']],
+        })
+        expect(
+            vi.mocked(pacienteModel.findAll).mock.calls[0]?.[0],
+        ).not.toHaveProperty('where')
+    })
+
+    it('debe filtrar con ILIKE por nombre, apellido, dni, teléfono y email', async () => {
+        vi.mocked(pacienteModel.findAll).mockResolvedValue([])
+
+        await pacienteService.listar('Pe%z')
+
+        const patron = { [Op.iLike]: '%Pe\\%z%' }
+
+        expect(pacienteModel.findAll).toHaveBeenCalledWith(
+            expect.objectContaining({
+                where: {
+                    [Op.or]: [
+                        { nombre: patron },
+                        { apellido: patron },
+                        { dni: patron },
+                        { telefono: patron },
+                        { '$usuario.email$': patron },
+                    ],
+                },
+                order: [['id', 'ASC']],
+            }),
+        )
+    })
+
+    it('debe buscar también por id cuando el término es numérico', async () => {
+        vi.mocked(pacienteModel.findAll).mockResolvedValue([])
+
+        await pacienteService.listar('7')
+
+        const opciones = vi.mocked(pacienteModel.findAll).mock.calls[0]?.[0]
+
+        expect(opciones?.where).toEqual({
+            [Op.or]: expect.arrayContaining([{ id: 7 }]),
         })
     })
 })
@@ -238,6 +291,8 @@ describe('pacienteService.buscarPorId', () => {
                             'password',
                             'resetPasswordTokenHash',
                             'resetPasswordExpiresAt',
+                            'verificacionEmailTokenHash',
+                            'verificacionEmailExpiresAt',
                         ],
                     },
                 },
@@ -264,6 +319,8 @@ describe('pacienteService.buscarPorUsuarioId', () => {
                             'password',
                             'resetPasswordTokenHash',
                             'resetPasswordExpiresAt',
+                            'verificacionEmailTokenHash',
+                            'verificacionEmailExpiresAt',
                         ],
                     },
                 },
@@ -405,6 +462,7 @@ describe('pacienteService.eliminar', () => {
 
         await expect(pacienteService.eliminar(3)).rejects.toMatchObject({
             statusCode: 409,
+            message: MENSAJES.PACIENTE_CON_HISTORIAL,
         })
 
         expect(transactionMock).not.toHaveBeenCalled()
@@ -446,6 +504,68 @@ describe('pacienteService.eliminar', () => {
         expect(usuarioModel.destroy).toHaveBeenCalledWith({
             where: { id: 10 },
             transaction: { id: 'transaccion-mock' },
+        })
+    })
+})
+
+describe('pacienteService.desactivar / reactivar', () => {
+    it('debe desactivar la cuenta del paciente y conservar el perfil', async () => {
+        const paciente = { id: 3, usuarioId: 10, destroy: vi.fn() }
+        const usuario = { id: 10, activo: true, save: vi.fn() }
+
+        vi.mocked(pacienteModel.findByPk)
+            .mockResolvedValueOnce(paciente as never)
+            .mockResolvedValueOnce({ id: 3, usuario } as never)
+        vi.mocked(usuarioModel.findByPk).mockResolvedValue(usuario as never)
+
+        const resultado = await pacienteService.desactivar(3)
+
+        expect(usuario.activo).toBe(false)
+        expect(usuario.save).toHaveBeenCalled()
+        expect(paciente.destroy).not.toHaveBeenCalled()
+        expect(resultado).toEqual({ id: 3, usuario })
+    })
+
+    it('debe reactivar la cuenta del paciente', async () => {
+        const usuario = { id: 10, activo: false, save: vi.fn() }
+
+        vi.mocked(pacienteModel.findByPk)
+            .mockResolvedValueOnce({ id: 3, usuarioId: 10 } as never)
+            .mockResolvedValueOnce({ id: 3, usuario } as never)
+        vi.mocked(usuarioModel.findByPk).mockResolvedValue(usuario as never)
+
+        await pacienteService.reactivar(3)
+
+        expect(usuario.activo).toBe(true)
+        expect(usuario.save).toHaveBeenCalled()
+    })
+
+    it.each(['desactivar', 'reactivar'] as const)(
+        'debe responder 404 al %s un paciente inexistente',
+        async (accion) => {
+            vi.mocked(pacienteModel.findByPk).mockResolvedValue(null)
+
+            await expect(pacienteService[accion](999)).rejects.toMatchObject({
+                statusCode: 404,
+                message: MENSAJES.PACIENTE_NO_ENCONTRADO,
+            })
+            expect(usuarioModel.findByPk).not.toHaveBeenCalled()
+        },
+    )
+
+    it('debe responder 409 si el paciente ya estaba desactivado', async () => {
+        vi.mocked(pacienteModel.findByPk).mockResolvedValue({
+            id: 3,
+            usuarioId: 10,
+        } as never)
+        vi.mocked(usuarioModel.findByPk).mockResolvedValue({
+            id: 10,
+            activo: false,
+            save: vi.fn(),
+        } as never)
+
+        await expect(pacienteService.desactivar(3)).rejects.toMatchObject({
+            statusCode: 409,
         })
     })
 })

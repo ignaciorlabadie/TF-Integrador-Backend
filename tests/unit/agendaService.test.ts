@@ -112,6 +112,108 @@ describe('agendaService.listar', () => {
         })
         expect(agendaModel.findAll).not.toHaveBeenCalled()
     })
+
+    it('debe filtrar por diaSemana', async () => {
+        vi.mocked(agendaModel.findAll).mockResolvedValue([] as never)
+
+        await agendaService.listar({ diaSemana: 'MIERCOLES' })
+
+        expect(agendaModel.findAll).toHaveBeenCalledWith(
+            expect.objectContaining({
+                where: { diaSemana: 'MIERCOLES' },
+            }),
+        )
+    })
+
+    it('debe rechazar diaSemana inválido con 400', async () => {
+        await expect(
+            agendaService.listar({ diaSemana: 'LUNDI' as never }),
+        ).rejects.toMatchObject({
+            statusCode: 400,
+        })
+        expect(agendaModel.findAll).not.toHaveBeenCalled()
+    })
+
+    it('debe buscar por coincidencia en los datos del profesional', async () => {
+        vi.mocked(agendaModel.findAll).mockResolvedValue([] as never)
+
+        await agendaService.listar({ busqueda: 'gomez' })
+
+        expect(agendaModel.findAll).toHaveBeenCalledWith(
+            expect.objectContaining({
+                where: {
+                    [Op.and]: [
+                        {},
+                        {
+                            [Op.or]: [
+                                {
+                                    '$profesional.nombre$': {
+                                        [Op.iLike]: '%gomez%',
+                                    },
+                                },
+                                {
+                                    '$profesional.apellido$': {
+                                        [Op.iLike]: '%gomez%',
+                                    },
+                                },
+                                {
+                                    '$profesional.especialidad$': {
+                                        [Op.iLike]: '%gomez%',
+                                    },
+                                },
+                                {
+                                    '$profesional.matricula$': {
+                                        [Op.iLike]: '%gomez%',
+                                    },
+                                },
+                            ],
+                        },
+                    ],
+                },
+            }),
+        )
+    })
+
+    it('debe buscar también por id cuando el término es numérico', async () => {
+        vi.mocked(agendaModel.findAll).mockResolvedValue([] as never)
+
+        await agendaService.listar({ busqueda: '10' })
+
+        expect(agendaModel.findAll).toHaveBeenCalledWith(
+            expect.objectContaining({
+                where: {
+                    [Op.and]: [
+                        {},
+                        expect.objectContaining({
+                            [Op.or]: expect.arrayContaining([
+                                { id: 10 },
+                                { profesionalId: 10 },
+                            ]),
+                        }),
+                    ],
+                },
+            }),
+        )
+    })
+
+    it('debe combinar la búsqueda con los filtros existentes', async () => {
+        vi.mocked(agendaModel.findAll).mockResolvedValue([] as never)
+
+        await agendaService.listar({ activo: true, busqueda: 'ana' })
+
+        expect(agendaModel.findAll).toHaveBeenCalledWith(
+            expect.objectContaining({
+                where: {
+                    [Op.and]: [
+                        { activo: true },
+                        expect.objectContaining({
+                            [Op.or]: expect.any(Array),
+                        }),
+                    ],
+                },
+            }),
+        )
+    })
 })
 
 describe('agendaService.buscarPorId', () => {

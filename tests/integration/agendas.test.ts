@@ -1,3 +1,4 @@
+import { Op } from 'sequelize'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import request from 'supertest'
 import jwt from 'jsonwebtoken'
@@ -6,12 +7,6 @@ vi.mock('../../src/models/index.js', async () => {
     const mocks = await import('../helpers/mocksModelos.js')
 
     return mocks.modelosMock()
-})
-
-vi.mock('../../src/models/Usuario.js', async () => {
-    const mocks = await import('../helpers/mocksModelos.js')
-
-    return { default: mocks.usuarioModel }
 })
 
 vi.mock('../../src/config/database.js', async () => {
@@ -32,6 +27,7 @@ import {
     agendaModel,
     profesionalModel,
     turnoModel,
+    simularCuentaActiva,
 } from '../helpers/mocksModelos.js'
 import app from '../../src/app.js'
 
@@ -81,6 +77,7 @@ const turnoFuturo = {
 
 beforeEach(() => {
     vi.resetAllMocks()
+    simularCuentaActiva()
     vi.stubEnv('JWT_SECRET', JWT_SECRET)
     vi.mocked(bcrypt.hash).mockResolvedValue('hash-de-prueba' as never)
 })
@@ -122,9 +119,85 @@ describe('GET /api/agendas', () => {
         )
     })
 
+    it('debe aplicar el filtro diaSemana', async () => {
+        vi.mocked(agendaModel.findAll).mockResolvedValue([] as never)
+
+        const respuesta = await request(app)
+            .get('/api/agendas?diaSemana=MIERCOLES')
+            .set('Authorization', `Bearer ${tokenPara(1, 'ADMIN')}`)
+
+        expect(respuesta.status).toBe(200)
+        expect(agendaModel.findAll).toHaveBeenCalledWith(
+            expect.objectContaining({
+                where: { diaSemana: 'MIERCOLES' },
+            }),
+        )
+    })
+
+    it('debe responder 400 si diaSemana es inválido', async () => {
+        const respuesta = await request(app)
+            .get('/api/agendas?diaSemana=LUNDI')
+            .set('Authorization', `Bearer ${tokenPara(1, 'ADMIN')}`)
+
+        expect(respuesta.status).toBe(400)
+        expect(agendaModel.findAll).not.toHaveBeenCalled()
+    })
+
+    it('debe combinar diaSemana con otros filtros', async () => {
+        vi.mocked(agendaModel.findAll).mockResolvedValue([] as never)
+
+        const respuesta = await request(app)
+            .get('/api/agendas?diaSemana=LUNES&activo=true')
+            .set('Authorization', `Bearer ${tokenPara(1, 'ADMIN')}`)
+
+        expect(respuesta.status).toBe(200)
+        expect(agendaModel.findAll).toHaveBeenCalledWith(
+            expect.objectContaining({
+                where: { diaSemana: 'LUNES', activo: true },
+            }),
+        )
+    })
+
     it('debe responder 400 ante un filtro inválido', async () => {
         const respuesta = await request(app)
             .get('/api/agendas?activo=si')
+            .set('Authorization', `Bearer ${tokenPara(1, 'ADMIN')}`)
+
+        expect(respuesta.status).toBe(400)
+        expect(agendaModel.findAll).not.toHaveBeenCalled()
+    })
+
+    it('debe aplicar la búsqueda por texto', async () => {
+        vi.mocked(agendaModel.findAll).mockResolvedValue([] as never)
+
+        const respuesta = await request(app)
+            .get('/api/agendas?busqueda=gomez')
+            .set('Authorization', `Bearer ${tokenPara(1, 'ADMIN')}`)
+
+        expect(respuesta.status).toBe(200)
+        expect(agendaModel.findAll).toHaveBeenCalledWith(
+            expect.objectContaining({
+                where: {
+                    [Op.and]: [
+                        {},
+                        {
+                            [Op.or]: expect.arrayContaining([
+                                {
+                                    '$profesional.apellido$': {
+                                        [Op.iLike]: '%gomez%',
+                                    },
+                                },
+                            ]),
+                        },
+                    ],
+                },
+            }),
+        )
+    })
+
+    it('debe responder 400 si busqueda es demasiado larga', async () => {
+        const respuesta = await request(app)
+            .get(`/api/agendas?busqueda=${'a'.repeat(101)}`)
             .set('Authorization', `Bearer ${tokenPara(1, 'ADMIN')}`)
 
         expect(respuesta.status).toBe(400)

@@ -37,16 +37,68 @@ describe('estudioService', () => {
     })
 
     describe('listarEstudios', () => {
-        it('debe listar los estudios ordenados por fecha descendente', async () => {
+        it('debe listar los estudios con su paciente, ordenados por fecha descendente', async () => {
             const estudios = [{ id: 1 }, { id: 2 }]
             vi.mocked(estudioModel.findAll).mockResolvedValue(estudios as never)
 
             const resultado = await listarEstudios()
 
             expect(estudioModel.findAll).toHaveBeenCalledWith({
+                include: [
+                    {
+                        model: pacienteModel,
+                        as: 'paciente',
+                        attributes: ['id', 'nombre', 'apellido'],
+                    },
+                ],
                 order: [['fecha', 'DESC']],
             })
             expect(resultado).toBe(estudios)
+        })
+
+        it('debe buscar por tipo, descripción y nombre/apellido del paciente', async () => {
+            vi.mocked(estudioModel.findAll).mockResolvedValue([] as never)
+
+            await listarEstudios('radio')
+
+            const opciones = vi.mocked(estudioModel.findAll).mock.calls[0]?.[0]
+            const condiciones = (
+                opciones?.where as Record<symbol, unknown[]> | undefined
+            )?.[Op.or]
+
+            expect(condiciones).toEqual(
+                expect.arrayContaining([
+                    { tipo: { [Op.iLike]: '%radio%' } },
+                    { descripcion: { [Op.iLike]: '%radio%' } },
+                    { '$paciente.nombre$': { [Op.iLike]: '%radio%' } },
+                    { '$paciente.apellido$': { [Op.iLike]: '%radio%' } },
+                ]),
+            )
+            expect(condiciones).not.toContainEqual({ id: expect.anything() })
+        })
+
+        it('debe buscar también por id de estudio o de paciente si el término es numérico', async () => {
+            vi.mocked(estudioModel.findAll).mockResolvedValue([] as never)
+
+            await listarEstudios('5')
+
+            const opciones = vi.mocked(estudioModel.findAll).mock.calls[0]?.[0]
+
+            expect(
+                (opciones?.where as Record<symbol, unknown[]>)[Op.or],
+            ).toEqual(expect.arrayContaining([{ id: 5 }, { pacienteId: 5 }]))
+        })
+
+        it('debe escapar los comodines del término', async () => {
+            vi.mocked(estudioModel.findAll).mockResolvedValue([] as never)
+
+            await listarEstudios('50%')
+
+            const opciones = vi.mocked(estudioModel.findAll).mock.calls[0]?.[0]
+
+            expect(
+                (opciones?.where as Record<symbol, unknown[]>)[Op.or],
+            ).toContainEqual({ tipo: { [Op.iLike]: '%50\\%%' } })
         })
     })
 
@@ -148,6 +200,28 @@ describe('estudioService', () => {
                 order: [['fecha', 'DESC']],
             })
             expect(resultado).toBe(estudios)
+        })
+
+        it('debe combinar el paciente con la búsqueda, sin campos del paciente', async () => {
+            vi.mocked(pacienteModel.findByPk).mockResolvedValue({
+                id: 5,
+            } as never)
+            vi.mocked(estudioModel.findAll).mockResolvedValue([] as never)
+
+            await obtenerEstudiosPorPaciente(5, 'sangre')
+
+            const opciones = vi.mocked(estudioModel.findAll).mock.calls[0]?.[0]
+            const [filtroPaciente, filtroBusqueda] = (
+                opciones?.where as Record<symbol, Record<symbol, unknown[]>[]>
+            )[Op.and] as [unknown, Record<symbol, unknown[]>]
+
+            expect(filtroPaciente).toEqual({ pacienteId: 5 })
+            expect(filtroBusqueda[Op.or]).toContainEqual({
+                tipo: { [Op.iLike]: '%sangre%' },
+            })
+            expect(filtroBusqueda[Op.or]).not.toContainEqual({
+                '$paciente.nombre$': expect.anything(),
+            })
         })
     })
 

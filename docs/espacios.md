@@ -9,8 +9,8 @@ desactivarse sin borrarlos.
 | Método   | Ruta                           | Acceso                  | Descripción                   |
 | -------- | ------------------------------ | ----------------------- | ----------------------------- |
 | `GET`    | `/api/espacios/ocupacion`      | `ADMIN` o `PROFESIONAL` | Ocupación por rango de fechas |
-| `GET`    | `/api/espacios`                | Token                   | Lista espacios con filtros    |
-| `GET`    | `/api/espacios/:id`            | Token                   | Obtiene un espacio por ID     |
+| `GET`    | `/api/espacios`                | `ADMIN` o `PROFESIONAL` | Lista espacios con filtros    |
+| `GET`    | `/api/espacios/:id`            | `ADMIN` o `PROFESIONAL` | Obtiene un espacio por ID     |
 | `POST`   | `/api/espacios`                | `ADMIN`                 | Crea un espacio               |
 | `PUT`    | `/api/espacios/:id`            | `ADMIN`                 | Actualiza un espacio          |
 | `PATCH`  | `/api/espacios/:id/desactivar` | `ADMIN`                 | Desactiva un espacio          |
@@ -42,6 +42,8 @@ o los enum son inválidos, `401` sin token, `403` si no es `ADMIN`.
 
 ## GET /api/espacios
 
+**Acceso:** `Bearer` + rol `ADMIN` o `PROFESIONAL`.
+
 Devuelve `200` con un array de espacios. Filtros opcionales (query):
 
 | Parámetro   | Tipo    | Descripción                |
@@ -49,10 +51,20 @@ Devuelve `200` con un array de espacios. Filtros opcionales (query):
 | `activo`    | boolean | `true` o `false`           |
 | `tipo`      | string  | `GIMNASIO` o `CONSULTORIO` |
 | `ubicacion` | string  | `ADELANTE` o `ATRAS`       |
+| `busqueda`  | string  | Ver abajo                  |
 
-Un filtro inválido responde `400`.
+`busqueda` (hasta 100 caracteres) busca sin distinguir mayúsculas en el nombre
+del espacio. Si es numérico, también por `id`.
+
+El frontend la usa con un debounce de 300 ms, para no consultar la base en cada tecla.
+
+Ejemplo: `GET /api/espacios?busqueda=sala`.
+
+Un filtro inválido o una `busqueda` de más de 100 caracteres responde `400`.
 
 ## GET /api/espacios/:id
+
+**Acceso:** `Bearer` + rol `ADMIN` o `PROFESIONAL`.
 
 Devuelve `200` con el espacio. Responde `400` si el ID no es un entero
 positivo y `404` si no existe.

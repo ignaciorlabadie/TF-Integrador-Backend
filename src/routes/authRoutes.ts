@@ -5,8 +5,10 @@ import {
     obtenerPerfil,
     olvidarPassword,
     resetearPassword,
+    verificarEmailCuenta,
 } from '../controllers/authController.js'
 import { verificarToken } from '../middlewares/authMiddleware.js'
+import { verificarRecaptcha } from '../middlewares/recaptchaMiddleware.js'
 
 const router = Router()
 
@@ -17,7 +19,9 @@ const router = Router()
  *     tags:
  *       - Auth
  *     summary: Inicia sesión y devuelve un JWT
- *     description: Autentica con email y contraseña. El email se normaliza antes de buscarlo.
+ *     description: >
+ *       Autentica con email y contraseña. El email se normaliza antes de buscarlo.
+ *       Requiere un token válido de Google reCAPTCHA v2 en `recaptchaToken`.
  *     requestBody:
  *       required: true
  *       content:
@@ -40,7 +44,9 @@ const router = Router()
  *             schema:
  *               $ref: '#/components/schemas/ErrorResponse'
  *       '403':
- *         description: El usuario está desactivado.
+ *         description: >
+ *           El usuario está desactivado, o todavía no confirmó su email
+ *           con el link de verificación.
  *         content:
  *           application/json:
  *             schema:
@@ -48,7 +54,7 @@ const router = Router()
  *       '500':
  *         $ref: '#/components/responses/ErrorInterno'
  */
-router.post('/login', login)
+router.post('/login', verificarRecaptcha, login)
 
 /**
  * @openapi
@@ -102,6 +108,43 @@ router.post('/forgot-password', olvidarPassword)
  *         $ref: '#/components/responses/DatosInvalidos'
  */
 router.post('/reset-password', resetearPassword)
+
+/**
+ * @openapi
+ * /auth/verificar-email:
+ *   post:
+ *     tags:
+ *       - Auth
+ *     summary: Confirma el email de una cuenta nueva con el token recibido
+ *     description: >
+ *       Toda cuenta nueva se crea con emailVerificado en false y recibe un
+ *       email con el link `${FRONTEND_URL}/verificar-email?token=...`. Hasta
+ *       confirmarlo, el login responde 403. El token es de un solo uso y vence
+ *       según VERIFICACION_EMAIL_TTL_HORAS (48 por defecto). Si venció,
+ *       restablecer la contraseña también marca el email como verificado.
+ *       Cambiar el email de una cuenta (PUT /usuarios/{id}) también la deja
+ *       sin verificar y envía el link a la nueva dirección.
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             $ref: '#/components/schemas/VerificarEmailRequest'
+ *     responses:
+ *       '200':
+ *         description: Email verificado correctamente.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/MensajeResponse'
+ *       '400':
+ *         description: Falta el token, o es inválido, ya se usó o expiró.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ */
+router.post('/verificar-email', verificarEmailCuenta)
 
 /**
  * @openapi

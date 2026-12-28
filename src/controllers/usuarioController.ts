@@ -5,12 +5,14 @@ import { AppError } from '../errors/AppError.js'
 import { MENSAJES } from '../errors/mensajes.js'
 import { esEmailValido, esPasswordValida } from '../utils/validacion.js'
 import { validarId } from '../utils/validarId.js'
+import { normalizarBusqueda } from '../utils/busqueda.js'
 import { validarCrearUsuario } from '../validators/validarCrearUsuario.js'
 
 export class UsuarioController {
-    async listar(_req: Request, res: Response, next: NextFunction) {
+    async listar(req: Request, res: Response, next: NextFunction) {
         try {
-            const usuarios = await usuarioService.listar()
+            const busqueda = normalizarBusqueda(req.query.busqueda)
+            const usuarios = await usuarioService.listar(busqueda)
 
             return res.status(200).json(usuarios)
         } catch (error) {
@@ -85,7 +87,7 @@ export class UsuarioController {
         try {
             const id = validarId(req.params.id)
 
-            const { email, activo, password } = req.body
+            const { email, activo, password, passwordActual } = req.body
 
             if (
                 email === undefined &&
@@ -111,11 +113,30 @@ export class UsuarioController {
                 throw new AppError(403, MENSAJES.SIN_PERMISOS)
             }
 
-            const usuario = await usuarioService.actualizar(id, {
-                email,
-                activo,
-                password,
-            })
+            // Cambiar las credenciales de la propia cuenta exige la contraseña
+            // actual: con un token robado no alcanza para apropiarse de ella.
+            // Un ADMIN que edita otra cuenta no la necesita.
+            const cambiaCredencialesPropias =
+                req.usuario?.id === id &&
+                (email !== undefined || password !== undefined)
+
+            if (
+                cambiaCredencialesPropias &&
+                (typeof passwordActual !== 'string' || !passwordActual)
+            ) {
+                throw new AppError(400, MENSAJES.PASSWORD_ACTUAL_REQUERIDA)
+            }
+
+            const usuario = await usuarioService.actualizar(
+                id,
+                {
+                    email,
+                    activo,
+                    password,
+                    ...(cambiaCredencialesPropias ? { passwordActual } : {}),
+                },
+                req.usuario?.id,
+            )
 
             return res.status(200).json(usuario)
         } catch (error) {
@@ -127,7 +148,7 @@ export class UsuarioController {
         try {
             const id = validarId(req.params.id)
 
-            const usuario = await usuarioService.desactivar(id)
+            const usuario = await usuarioService.desactivar(id, req.usuario?.id)
 
             return res.status(200).json(usuario)
         } catch (error) {

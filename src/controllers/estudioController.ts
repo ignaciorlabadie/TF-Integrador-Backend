@@ -9,19 +9,24 @@ import {
     obtenerEstudiosPorPaciente,
     crearEstudio,
     actualizarArchivoEstudio,
+    actualizarEstudio as actualizarEstudioService,
+    eliminarEstudio as eliminarEstudioService,
 } from '../services/estudioService.js'
 import { verificarAccesoEstudio } from '../services/accesoService.js'
 import { pacienteService } from '../services/pacienteService.js'
 import { AppError } from '../errors/AppError.js'
-import { esFechaValida } from '../utils/validacion.js'
+import { MENSAJES } from '../errors/mensajes.js'
+import { esFechaValida, validarTipoEstudio } from '../utils/validacion.js'
 import { validarId } from '../utils/validarId.js'
+import { normalizarBusqueda } from '../utils/busqueda.js'
 
 interface MulterRequest extends Request {
     file?: Express.Multer.File
 }
 
-export async function obtenerEstudios(_req: Request, res: Response) {
-    const estudios = await listarEstudios()
+export async function obtenerEstudios(req: Request, res: Response) {
+    const busqueda = normalizarBusqueda(req.query.busqueda)
+    const estudios = await listarEstudios(busqueda)
     return res.status(200).json(estudios)
 }
 
@@ -40,6 +45,7 @@ export async function obtenerEstudioPorId(req: Request, res: Response) {
 }
 
 export async function obtenerEstudiosPaciente(req: Request, res: Response) {
+    const busqueda = normalizarBusqueda(req.query.busqueda)
     let pacienteId: number
 
     if (req.usuario?.rol === 'PACIENTE') {
@@ -56,7 +62,7 @@ export async function obtenerEstudiosPaciente(req: Request, res: Response) {
         pacienteId = validarId(req.params.pacienteId, 'ID del paciente')
     }
 
-    const estudios = await obtenerEstudiosPorPaciente(pacienteId)
+    const estudios = await obtenerEstudiosPorPaciente(pacienteId, busqueda)
 
     return res.status(200).json(estudios)
 }
@@ -87,9 +93,7 @@ export async function registrarEstudio(req: Request, res: Response) {
         idPacienteNum = validarId(pacienteId, 'ID del paciente')
     }
 
-    if (typeof tipo !== 'string' || tipo.trim().length === 0) {
-        throw new AppError(400, 'El tipo de estudio es obligatorio')
-    }
+    const tipoValido = validarTipoEstudio(tipo)
 
     if (typeof fecha !== 'string' || !esFechaValida(fecha)) {
         throw new AppError(
@@ -108,7 +112,7 @@ export async function registrarEstudio(req: Request, res: Response) {
 
     const estudio = await crearEstudio({
         pacienteId: idPacienteNum,
-        tipo: tipo.trim(),
+        tipo: tipoValido,
         fecha,
         descripcion: descripcion.trim(),
         archivoURL,
@@ -163,4 +167,52 @@ export async function obtenerArchivo(req: Request, res: Response) {
     const { url, expiresIn } = await crearUrlFirmada(estudio.archivoURL)
 
     return res.status(200).json({ url, expiresIn })
+}
+
+export async function actualizarEstudio(req: Request, res: Response) {
+    const id = validarId(req.params.id)
+
+    const estudio = await buscarEstudioPorId(id)
+
+    if (!estudio) {
+        throw new AppError(404, 'Estudio no encontrado')
+    }
+
+    await verificarAccesoEstudio(req, estudio)
+
+    const { tipo, fecha, descripcion } = (req.body ?? {}) as {
+        tipo?: string
+        fecha?: string
+        descripcion?: string
+    }
+
+    const datos = {
+        ...(tipo !== undefined ? { tipo } : {}),
+        ...(fecha !== undefined ? { fecha } : {}),
+        ...(descripcion !== undefined ? { descripcion } : {}),
+    }
+
+    if (Object.keys(datos).length === 0) {
+        throw new AppError(400, MENSAJES.SIN_DATOS_ACTUALIZAR)
+    }
+
+    const actualizado = await actualizarEstudioService(id, datos)
+
+    return res.status(200).json(actualizado)
+}
+
+export async function eliminarEstudio(req: Request, res: Response) {
+    const id = validarId(req.params.id)
+
+    const estudio = await buscarEstudioPorId(id)
+
+    if (!estudio) {
+        throw new AppError(404, 'Estudio no encontrado')
+    }
+
+    await verificarAccesoEstudio(req, estudio)
+
+    await eliminarEstudioService(id)
+
+    return res.status(200).json({ mensaje: 'Estudio eliminado' })
 }

@@ -67,3 +67,12 @@ export function databaseMock() {
         addModels: vi.fn(),
     } as Record<string, unknown>
 }
+
+/**
+ * verificarToken confirma en cada request que la cuenta siga activa
+ * (Usuario.count). Los tests que mandan un Bearer lo llaman después de
+ * resetear los mocks para simular una cuenta activa.
+ */
+export function simularCuentaActiva() {
+    usuarioModel.count.mockResolvedValue(1)
+}

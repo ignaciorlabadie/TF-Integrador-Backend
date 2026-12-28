@@ -56,6 +56,18 @@ const router = Router()
  *             - CONFIRMADO
  *             - CANCELADO
  *             - COMPLETADO
+ *       - name: busqueda
+ *         in: query
+ *         required: false
+ *         description: >-
+ *           Texto a buscar (sin distinguir mayúsculas) en motivo, estado, fecha,
+ *           nombre o apellido del paciente y nombre, apellido o especialidad del
+ *           profesional. Si es un número, también busca por id exacto. Se
+ *           combina con los demás filtros y con lo que cada rol puede ver.
+ *         schema:
+ *           type: string
+ *           maxLength: 100
+ *           example: perez
  *     responses:
  *       '200':
  *         description: Listado de turnos.

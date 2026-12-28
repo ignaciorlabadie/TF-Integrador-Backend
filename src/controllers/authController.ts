@@ -4,6 +4,7 @@ import {
     iniciarSesion,
     restablecerPassword,
     solicitarRecuperacion,
+    verificarEmail,
 } from '../services/authService.js'
 import { usuarioService } from '../services/usuarioService.js'
 import { AppError } from '../errors/AppError.js'
@@ -80,5 +81,19 @@ export async function resetearPassword(req: Request, res: Response) {
 
     return res.status(200).json({
         mensaje: MENSAJES.PASSWORD_ACTUALIZADA,
+    })
+}
+
+export async function verificarEmailCuenta(req: Request, res: Response) {
+    const { token } = req.body
+
+    if (typeof token !== 'string' || !token.trim()) {
+        throw new AppError(400, 'El token es obligatorio')
+    }
+
+    await verificarEmail(token.trim())
+
+    return res.status(200).json({
+        mensaje: MENSAJES.EMAIL_VERIFICADO,
     })
 }

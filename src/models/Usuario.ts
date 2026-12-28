@@ -10,6 +10,9 @@ class Usuario extends Model {
     declare activo: boolean
     declare resetPasswordTokenHash: string | null
     declare resetPasswordExpiresAt: Date | null
+    declare emailVerificado: boolean
+    declare verificacionEmailTokenHash: string | null
+    declare verificacionEmailExpiresAt: Date | null
     declare createdAt: Date
     declare updatedAt: Date
 }
@@ -47,6 +50,19 @@ Usuario.init(
             allowNull: true,
         },
         resetPasswordExpiresAt: {
+            type: DataTypes.DATE,
+            allowNull: true,
+        },
+        emailVerificado: {
+            type: DataTypes.BOOLEAN,
+            allowNull: false,
+            defaultValue: true,
+        },
+        verificacionEmailTokenHash: {
+            type: DataTypes.STRING(64),
+            allowNull: true,
+        },
+        verificacionEmailExpiresAt: {
             type: DataTypes.DATE,
             allowNull: true,
         },

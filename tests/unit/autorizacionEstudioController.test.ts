@@ -24,7 +24,7 @@ import {
 } from '../../src/controllers/autorizacionEstudioController.js'
 
 function crearReqRes() {
-    const req: Record<string, unknown> = { params: {}, body: {} }
+    const req: Record<string, unknown> = { params: {}, body: {}, query: {} }
     const res: Record<string, unknown> = {
         status: vi.fn().mockReturnThis(),
         json: vi.fn().mockReturnThis(),
@@ -45,8 +45,29 @@ describe('autorizacionEstudioController', () => {
 
             await obtenerAutorizaciones(req as never, res as never)
 
+            expect(listarAutorizaciones).toHaveBeenCalledWith(undefined)
             expect(res.status).toHaveBeenCalledWith(200)
             expect(res.json).toHaveBeenCalledWith(autorizaciones)
+        })
+
+        it('debe pasar la búsqueda normalizada al service', async () => {
+            vi.mocked(listarAutorizaciones).mockResolvedValue([])
+            const { req, res } = crearReqRes()
+            req.query = { busqueda: '  gomez  ' }
+
+            await obtenerAutorizaciones(req as never, res as never)
+
+            expect(listarAutorizaciones).toHaveBeenCalledWith('gomez')
+        })
+
+        it('debe responder 400 si la búsqueda es demasiado larga', async () => {
+            const { req, res } = crearReqRes()
+            req.query = { busqueda: 'a'.repeat(101) }
+
+            await expect(
+                obtenerAutorizaciones(req as never, res as never),
+            ).rejects.toMatchObject({ statusCode: 400 })
+            expect(listarAutorizaciones).not.toHaveBeenCalled()
         })
     })
 

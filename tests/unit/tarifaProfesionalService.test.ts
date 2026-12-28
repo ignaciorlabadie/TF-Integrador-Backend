@@ -146,6 +146,86 @@ describe('tarifaProfesionalService.listar', () => {
         ).rejects.toMatchObject({ statusCode: 400 })
         expect(tarifaProfesionalModel.findAll).not.toHaveBeenCalled()
     })
+
+    it('debe buscar por especialidad o datos del profesional', async () => {
+        vi.mocked(tarifaProfesionalModel.findAll).mockResolvedValue([] as never)
+
+        await tarifaProfesionalService.listar({ busqueda: 'cardio' })
+
+        expect(tarifaProfesionalModel.findAll).toHaveBeenCalledWith(
+            expect.objectContaining({
+                where: {
+                    [Op.and]: [
+                        {},
+                        {
+                            [Op.or]: [
+                                { especialidad: { [Op.iLike]: '%cardio%' } },
+                                {
+                                    '$profesional.nombre$': {
+                                        [Op.iLike]: '%cardio%',
+                                    },
+                                },
+                                {
+                                    '$profesional.apellido$': {
+                                        [Op.iLike]: '%cardio%',
+                                    },
+                                },
+                                {
+                                    '$profesional.especialidad$': {
+                                        [Op.iLike]: '%cardio%',
+                                    },
+                                },
+                            ],
+                        },
+                    ],
+                },
+            }),
+        )
+    })
+
+    it('debe buscar también por id cuando el término es numérico', async () => {
+        vi.mocked(tarifaProfesionalModel.findAll).mockResolvedValue([] as never)
+
+        await tarifaProfesionalService.listar({ busqueda: '5' })
+
+        expect(tarifaProfesionalModel.findAll).toHaveBeenCalledWith(
+            expect.objectContaining({
+                where: {
+                    [Op.and]: [
+                        {},
+                        expect.objectContaining({
+                            [Op.or]: expect.arrayContaining([
+                                { id: 5 },
+                                { profesionalId: 5 },
+                            ]),
+                        }),
+                    ],
+                },
+            }),
+        )
+    })
+
+    it('debe combinar la búsqueda con los filtros existentes', async () => {
+        vi.mocked(tarifaProfesionalModel.findAll).mockResolvedValue([] as never)
+
+        await tarifaProfesionalService.listar({
+            vigente: true,
+            busqueda: 'cardio',
+        })
+
+        expect(tarifaProfesionalModel.findAll).toHaveBeenCalledWith(
+            expect.objectContaining({
+                where: {
+                    [Op.and]: [
+                        { fechaHasta: { [Op.is]: null } },
+                        expect.objectContaining({
+                            [Op.or]: expect.any(Array),
+                        }),
+                    ],
+                },
+            }),
+        )
+    })
 })
 
 describe('tarifaProfesionalService.buscarPorId', () => {
