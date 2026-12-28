@@ -390,6 +390,8 @@ router.put(
  *     responses:
  *       '200':
  *         description: Estudio eliminado.
+ *       '400':
+ *         $ref: '#/components/responses/DatosInvalidos'
  *       '401':
  *         $ref: '#/components/responses/NoAutenticado'
  *       '403':

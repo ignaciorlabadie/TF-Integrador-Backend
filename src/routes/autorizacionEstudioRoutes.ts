@@ -321,6 +321,8 @@ router.put(
  *     responses:
  *       '200':
  *         description: Autorización eliminada.
+ *       '400':
+ *         $ref: '#/components/responses/DatosInvalidos'
  *       '401':
  *         $ref: '#/components/responses/NoAutenticado'
  *       '403':

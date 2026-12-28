@@ -2,7 +2,7 @@
     "info": {
         "_postman_id": "fd3af9d9-39ef-4276-842b-4449c6996255",
         "name": "TF Integrador - Backend API",
-        "description": "Colección generada desde el OpenAPI del backend (src/config/swagger.ts y src/routes/*.ts). Incluye las 83 operaciones documentadas. Por defecto apunta a http://localhost:3000/api.\n\nCómo usarla:\n1. Levantar el backend en local con la base migrada y los seeders (`npm run db:migrate && npm run db:seed:all`).\n2. Poner `RECAPTCHA_HABILITADO=false` en el `.env` del backend: Postman no puede resolver el reCAPTCHA de login y registro.\n3. Seleccionar el entorno \"TF Integrador - Local\" y ejecutar Auth > POST /auth/login: guarda el JWT en {{token}} y el resto de los requests lo usan solos.\n\nSe puede correr entera con el Runner, y repetir: DNI, emails y fechas se generan en cada envío, y los requests que crean datos guardan su id (variables `nuevo...`) para que los PATCH y DELETE trabajen sobre eso y no sobre los datos de los seeders. Por eso conviene respetar el orden de las carpetas.\n\nRespuestas esperables con el usuario ADMIN del login:\n- POST /auth/reset-password y POST /auth/verificar-email → 400: necesitan el token que llega por email.\n- GET y PUT /pacientes/me → 404: iniciar sesión como PACIENTE.\n- GET /profesionales/mi-perfil → 404: iniciar sesión como PROFESIONAL.\n- GET /estudios/{id}/archivo → 404: los estudios de los seeders no tienen archivo.\n\nNo incluidos en una corrida automática: PUT /usuarios/{id} cambia el email y la contraseña de la cuenta logueada, y PUT /estudios/{id}/archivo necesita elegir un archivo.\n\nUsuarios del sistema (creados por los seeders, todos con contraseña `Password123`):\n- ADMIN: admin@tfi.local.com\n- PROFESIONAL: profesional1@tfi.local.com, profesional2@tfi.local.com\n- PACIENTE: paciente1@tfi.local.com, paciente2@tfi.local.com\n\nPara iniciar sesión con otro rol, cambiar {{adminEmail}} en las variables o editar el body del login.\n\nPara producción, copiar {{prodBaseUrl}} en {{baseUrl}}. Ahí el reCAPTCHA está habilitado, así que el login hay que hacerlo desde el frontend o pegando un token real en {{recaptchaToken}}.",
+        "description": "Colección generada desde el OpenAPI del backend (src/config/swagger.ts y src/routes/*.ts). Incluye las 83 operaciones documentadas. Por defecto apunta a http://localhost:3000/api.\n\nCómo usarla:\n1. Levantar el backend en local con la base migrada y los seeders (`npm run db:migrate && npm run db:seed:all`).\n2. Poner `RECAPTCHA_HABILITADO=false` en el `.env` del backend: Postman no puede resolver el reCAPTCHA de login y registro.\n3. Seleccionar el entorno \"TF Integrador - Local\" y ejecutar Auth > POST /auth/login: guarda el JWT en {{token}} y el resto de los requests lo usan solos.\n\nSe puede correr entera con el Runner, y repetir: DNI, emails y fechas se generan en cada envío, y los requests que crean datos guardan su id (variables `nuevo...`) para que los DELETE y las bajas trabajen sobre eso y no sobre los datos de los seeders (el paciente y el espacio de los seeders que se desactivan se reactivan enseguida). Por eso conviene respetar el orden de las carpetas.\n\nRespuestas esperables con el usuario ADMIN del login:\n- POST /auth/reset-password y POST /auth/verificar-email → 400: necesitan el token que llega por email.\n- GET y PUT /pacientes/me → 404: iniciar sesión como PACIENTE.\n- GET /profesionales/mi-perfil → 404: iniciar sesión como PROFESIONAL.\n- GET /estudios/{id}/archivo → 404: los estudios de los seeders no tienen archivo.\n\n- PUT /estudios/{id}/archivo → 400 hasta que se habilite el campo `archivo` y se elija uno.\n\nUsuarios del sistema (creados por los seeders, todos con contraseña `Password123`):\n- ADMIN: admin@tfi.local.com\n- PROFESIONAL: profesional1@tfi.local.com, profesional2@tfi.local.com\n- PACIENTE: paciente1@tfi.local.com, paciente2@tfi.local.com\n\nPara iniciar sesión con otro rol, cambiar {{adminEmail}} en las variables o editar el body del login.\n\nPara producción, copiar {{prodBaseUrl}} en {{baseUrl}}. Ahí el reCAPTCHA está habilitado, así que el login hay que hacerlo desde el frontend o pegando un token real en {{recaptchaToken}}.",
         "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
         "_exporter_id": "55293974",
         "_collection_link": "https://go.postman.co/collection/55293974-fd3af9d9-39ef-4276-842b-4449c6996255?source=collection_link"
@@ -1572,7 +1572,7 @@
                         ],
                         "body": {
                             "mode": "raw",
-                            "raw": "{\n  \"email\": \"nuevo@example.com\",\n  \"password\": \"NuevaPassword123\",\n  \"passwordActual\": \"Password123\",\n  \"activo\": true\n}",
+                            "raw": "{\n  \"email\": \"profesional.editado.{{sufijo}}@example.com\",\n  \"password\": \"NuevaPassword123\",\n  \"activo\": true\n}",
                             "options": {
                                 "raw": {
                                     "language": "json"
@@ -1580,11 +1580,11 @@
                             }
                         },
                         "url": {
-                            "raw": "{{baseUrl}}/api/usuarios/{{usuarioId}}",
+                            "raw": "{{baseUrl}}/api/usuarios/{{nuevoUsuarioId}}",
                             "host": ["{{baseUrl}}"],
-                            "path": ["api", "usuarios", "{{usuarioId}}"]
+                            "path": ["api", "usuarios", "{{nuevoUsuarioId}}"]
                         },
-                        "description": "Actualiza email, contraseña o estado de una cuenta\n\nAccesible por un ADMIN o por el propio usuario autenticado. Solo un ADMIN puede modificar el campo activo.\n\n`passwordActual` es obligatoria solo cuando un usuario cambia su propio email o contraseña; un `ADMIN` que edita otra cuenta no la envía.\n\n⚠️ `{{usuarioId}}` es la cuenta con la que iniciaste sesión: este body le cambia el email y la contraseña. Editalo antes de enviarlo.\n\nRequiere `Authorization: Bearer {{token}}`."
+                        "description": "Actualiza email, contraseña o estado de una cuenta\n\nAccesible por un ADMIN o por el propio usuario autenticado. Solo un ADMIN puede modificar el campo activo.\n\n`passwordActual` es obligatoria solo cuando un usuario cambia su propio email o contraseña; un `ADMIN` que edita otra cuenta no la envía.\n\nEdita la cuenta que crea `POST /usuarios` (`{{nuevoUsuarioId}}`). Para editar la propia, usar `{{usuarioId}}` y agregar `passwordActual` al body.\n\nRequiere `Authorization: Bearer {{token}}`."
                     },
                     "response": [
                         {
@@ -1603,7 +1603,7 @@
                                 ],
                                 "body": {
                                     "mode": "raw",
-                                    "raw": "{\n  \"email\": \"nuevo@example.com\",\n  \"password\": \"NuevaPassword123\",\n  \"passwordActual\": \"Password123\",\n  \"activo\": true\n}",
+                                    "raw": "{\n  \"email\": \"profesional.editado.{{sufijo}}@example.com\",\n  \"password\": \"NuevaPassword123\",\n  \"activo\": true\n}",
                                     "options": {
                                         "raw": {
                                             "language": "json"
@@ -1611,11 +1611,15 @@
                                     }
                                 },
                                 "url": {
-                                    "raw": "{{baseUrl}}/api/usuarios/{{usuarioId}}",
+                                    "raw": "{{baseUrl}}/api/usuarios/{{nuevoUsuarioId}}",
                                     "host": ["{{baseUrl}}"],
-                                    "path": ["api", "usuarios", "{{usuarioId}}"]
+                                    "path": [
+                                        "api",
+                                        "usuarios",
+                                        "{{nuevoUsuarioId}}"
+                                    ]
                                 },
-                                "description": "Actualiza email, contraseña o estado de una cuenta\n\nAccesible por un ADMIN o por el propio usuario autenticado. Solo un ADMIN puede modificar el campo activo.\n\n`passwordActual` es obligatoria solo cuando un usuario cambia su propio email o contraseña; un `ADMIN` que edita otra cuenta no la envía.\n\n⚠️ `{{usuarioId}}` es la cuenta con la que iniciaste sesión: este body le cambia el email y la contraseña. Editalo antes de enviarlo.\n\nRequiere `Authorization: Bearer {{token}}`."
+                                "description": "Actualiza email, contraseña o estado de una cuenta\n\nAccesible por un ADMIN o por el propio usuario autenticado. Solo un ADMIN puede modificar el campo activo.\n\n`passwordActual` es obligatoria solo cuando un usuario cambia su propio email o contraseña; un `ADMIN` que edita otra cuenta no la envía.\n\nEdita la cuenta que crea `POST /usuarios` (`{{nuevoUsuarioId}}`). Para editar la propia, usar `{{usuarioId}}` y agregar `passwordActual` al body.\n\nRequiere `Authorization: Bearer {{token}}`."
                             },
                             "status": "OK",
                             "code": 200,
@@ -1645,7 +1649,7 @@
                                 ],
                                 "body": {
                                     "mode": "raw",
-                                    "raw": "{\n  \"email\": \"nuevo@example.com\",\n  \"password\": \"NuevaPassword123\",\n  \"passwordActual\": \"Password123\",\n  \"activo\": true\n}",
+                                    "raw": "{\n  \"email\": \"profesional.editado.{{sufijo}}@example.com\",\n  \"password\": \"NuevaPassword123\",\n  \"activo\": true\n}",
                                     "options": {
                                         "raw": {
                                             "language": "json"
@@ -1653,11 +1657,15 @@
                                     }
                                 },
                                 "url": {
-                                    "raw": "{{baseUrl}}/api/usuarios/{{usuarioId}}",
+                                    "raw": "{{baseUrl}}/api/usuarios/{{nuevoUsuarioId}}",
                                     "host": ["{{baseUrl}}"],
-                                    "path": ["api", "usuarios", "{{usuarioId}}"]
+                                    "path": [
+                                        "api",
+                                        "usuarios",
+                                        "{{nuevoUsuarioId}}"
+                                    ]
                                 },
-                                "description": "Actualiza email, contraseña o estado de una cuenta\n\nAccesible por un ADMIN o por el propio usuario autenticado. Solo un ADMIN puede modificar el campo activo.\n\n`passwordActual` es obligatoria solo cuando un usuario cambia su propio email o contraseña; un `ADMIN` que edita otra cuenta no la envía.\n\n⚠️ `{{usuarioId}}` es la cuenta con la que iniciaste sesión: este body le cambia el email y la contraseña. Editalo antes de enviarlo.\n\nRequiere `Authorization: Bearer {{token}}`."
+                                "description": "Actualiza email, contraseña o estado de una cuenta\n\nAccesible por un ADMIN o por el propio usuario autenticado. Solo un ADMIN puede modificar el campo activo.\n\n`passwordActual` es obligatoria solo cuando un usuario cambia su propio email o contraseña; un `ADMIN` que edita otra cuenta no la envía.\n\nEdita la cuenta que crea `POST /usuarios` (`{{nuevoUsuarioId}}`). Para editar la propia, usar `{{usuarioId}}` y agregar `passwordActual` al body.\n\nRequiere `Authorization: Bearer {{token}}`."
                             },
                             "status": "Bad Request",
                             "code": 400,
@@ -1687,7 +1695,7 @@
                                 ],
                                 "body": {
                                     "mode": "raw",
-                                    "raw": "{\n  \"email\": \"nuevo@example.com\",\n  \"password\": \"NuevaPassword123\",\n  \"passwordActual\": \"Password123\",\n  \"activo\": true\n}",
+                                    "raw": "{\n  \"email\": \"profesional.editado.{{sufijo}}@example.com\",\n  \"password\": \"NuevaPassword123\",\n  \"activo\": true\n}",
                                     "options": {
                                         "raw": {
                                             "language": "json"
@@ -1695,11 +1703,15 @@
                                     }
                                 },
                                 "url": {
-                                    "raw": "{{baseUrl}}/api/usuarios/{{usuarioId}}",
+                                    "raw": "{{baseUrl}}/api/usuarios/{{nuevoUsuarioId}}",
                                     "host": ["{{baseUrl}}"],
-                                    "path": ["api", "usuarios", "{{usuarioId}}"]
+                                    "path": [
+                                        "api",
+                                        "usuarios",
+                                        "{{nuevoUsuarioId}}"
+                                    ]
                                 },
-                                "description": "Actualiza email, contraseña o estado de una cuenta\n\nAccesible por un ADMIN o por el propio usuario autenticado. Solo un ADMIN puede modificar el campo activo.\n\n`passwordActual` es obligatoria solo cuando un usuario cambia su propio email o contraseña; un `ADMIN` que edita otra cuenta no la envía.\n\n⚠️ `{{usuarioId}}` es la cuenta con la que iniciaste sesión: este body le cambia el email y la contraseña. Editalo antes de enviarlo.\n\nRequiere `Authorization: Bearer {{token}}`."
+                                "description": "Actualiza email, contraseña o estado de una cuenta\n\nAccesible por un ADMIN o por el propio usuario autenticado. Solo un ADMIN puede modificar el campo activo.\n\n`passwordActual` es obligatoria solo cuando un usuario cambia su propio email o contraseña; un `ADMIN` que edita otra cuenta no la envía.\n\nEdita la cuenta que crea `POST /usuarios` (`{{nuevoUsuarioId}}`). Para editar la propia, usar `{{usuarioId}}` y agregar `passwordActual` al body.\n\nRequiere `Authorization: Bearer {{token}}`."
                             },
                             "status": "Unauthorized",
                             "code": 401,
@@ -1729,7 +1741,7 @@
                                 ],
                                 "body": {
                                     "mode": "raw",
-                                    "raw": "{\n  \"email\": \"nuevo@example.com\",\n  \"password\": \"NuevaPassword123\",\n  \"passwordActual\": \"Password123\",\n  \"activo\": true\n}",
+                                    "raw": "{\n  \"email\": \"profesional.editado.{{sufijo}}@example.com\",\n  \"password\": \"NuevaPassword123\",\n  \"activo\": true\n}",
                                     "options": {
                                         "raw": {
                                             "language": "json"
@@ -1737,11 +1749,15 @@
                                     }
                                 },
                                 "url": {
-                                    "raw": "{{baseUrl}}/api/usuarios/{{usuarioId}}",
+                                    "raw": "{{baseUrl}}/api/usuarios/{{nuevoUsuarioId}}",
                                     "host": ["{{baseUrl}}"],
-                                    "path": ["api", "usuarios", "{{usuarioId}}"]
+                                    "path": [
+                                        "api",
+                                        "usuarios",
+                                        "{{nuevoUsuarioId}}"
+                                    ]
                                 },
-                                "description": "Actualiza email, contraseña o estado de una cuenta\n\nAccesible por un ADMIN o por el propio usuario autenticado. Solo un ADMIN puede modificar el campo activo.\n\n`passwordActual` es obligatoria solo cuando un usuario cambia su propio email o contraseña; un `ADMIN` que edita otra cuenta no la envía.\n\n⚠️ `{{usuarioId}}` es la cuenta con la que iniciaste sesión: este body le cambia el email y la contraseña. Editalo antes de enviarlo.\n\nRequiere `Authorization: Bearer {{token}}`."
+                                "description": "Actualiza email, contraseña o estado de una cuenta\n\nAccesible por un ADMIN o por el propio usuario autenticado. Solo un ADMIN puede modificar el campo activo.\n\n`passwordActual` es obligatoria solo cuando un usuario cambia su propio email o contraseña; un `ADMIN` que edita otra cuenta no la envía.\n\nEdita la cuenta que crea `POST /usuarios` (`{{nuevoUsuarioId}}`). Para editar la propia, usar `{{usuarioId}}` y agregar `passwordActual` al body.\n\nRequiere `Authorization: Bearer {{token}}`."
                             },
                             "status": "Forbidden",
                             "code": 403,
@@ -1771,7 +1787,7 @@
                                 ],
                                 "body": {
                                     "mode": "raw",
-                                    "raw": "{\n  \"email\": \"nuevo@example.com\",\n  \"password\": \"NuevaPassword123\",\n  \"passwordActual\": \"Password123\",\n  \"activo\": true\n}",
+                                    "raw": "{\n  \"email\": \"profesional.editado.{{sufijo}}@example.com\",\n  \"password\": \"NuevaPassword123\",\n  \"activo\": true\n}",
                                     "options": {
                                         "raw": {
                                             "language": "json"
@@ -1779,11 +1795,15 @@
                                     }
                                 },
                                 "url": {
-                                    "raw": "{{baseUrl}}/api/usuarios/{{usuarioId}}",
+                                    "raw": "{{baseUrl}}/api/usuarios/{{nuevoUsuarioId}}",
                                     "host": ["{{baseUrl}}"],
-                                    "path": ["api", "usuarios", "{{usuarioId}}"]
+                                    "path": [
+                                        "api",
+                                        "usuarios",
+                                        "{{nuevoUsuarioId}}"
+                                    ]
                                 },
-                                "description": "Actualiza email, contraseña o estado de una cuenta\n\nAccesible por un ADMIN o por el propio usuario autenticado. Solo un ADMIN puede modificar el campo activo.\n\n`passwordActual` es obligatoria solo cuando un usuario cambia su propio email o contraseña; un `ADMIN` que edita otra cuenta no la envía.\n\n⚠️ `{{usuarioId}}` es la cuenta con la que iniciaste sesión: este body le cambia el email y la contraseña. Editalo antes de enviarlo.\n\nRequiere `Authorization: Bearer {{token}}`."
+                                "description": "Actualiza email, contraseña o estado de una cuenta\n\nAccesible por un ADMIN o por el propio usuario autenticado. Solo un ADMIN puede modificar el campo activo.\n\n`passwordActual` es obligatoria solo cuando un usuario cambia su propio email o contraseña; un `ADMIN` que edita otra cuenta no la envía.\n\nEdita la cuenta que crea `POST /usuarios` (`{{nuevoUsuarioId}}`). Para editar la propia, usar `{{usuarioId}}` y agregar `passwordActual` al body.\n\nRequiere `Authorization: Bearer {{token}}`."
                             },
                             "status": "Not Found",
                             "code": 404,
@@ -1813,7 +1833,7 @@
                                 ],
                                 "body": {
                                     "mode": "raw",
-                                    "raw": "{\n  \"email\": \"nuevo@example.com\",\n  \"password\": \"NuevaPassword123\",\n  \"passwordActual\": \"Password123\",\n  \"activo\": true\n}",
+                                    "raw": "{\n  \"email\": \"profesional.editado.{{sufijo}}@example.com\",\n  \"password\": \"NuevaPassword123\",\n  \"activo\": true\n}",
                                     "options": {
                                         "raw": {
                                             "language": "json"
@@ -1821,11 +1841,15 @@
                                     }
                                 },
                                 "url": {
-                                    "raw": "{{baseUrl}}/api/usuarios/{{usuarioId}}",
+                                    "raw": "{{baseUrl}}/api/usuarios/{{nuevoUsuarioId}}",
                                     "host": ["{{baseUrl}}"],
-                                    "path": ["api", "usuarios", "{{usuarioId}}"]
+                                    "path": [
+                                        "api",
+                                        "usuarios",
+                                        "{{nuevoUsuarioId}}"
+                                    ]
                                 },
-                                "description": "Actualiza email, contraseña o estado de una cuenta\n\nAccesible por un ADMIN o por el propio usuario autenticado. Solo un ADMIN puede modificar el campo activo.\n\n`passwordActual` es obligatoria solo cuando un usuario cambia su propio email o contraseña; un `ADMIN` que edita otra cuenta no la envía.\n\n⚠️ `{{usuarioId}}` es la cuenta con la que iniciaste sesión: este body le cambia el email y la contraseña. Editalo antes de enviarlo.\n\nRequiere `Authorization: Bearer {{token}}`."
+                                "description": "Actualiza email, contraseña o estado de una cuenta\n\nAccesible por un ADMIN o por el propio usuario autenticado. Solo un ADMIN puede modificar el campo activo.\n\n`passwordActual` es obligatoria solo cuando un usuario cambia su propio email o contraseña; un `ADMIN` que edita otra cuenta no la envía.\n\nEdita la cuenta que crea `POST /usuarios` (`{{nuevoUsuarioId}}`). Para editar la propia, usar `{{usuarioId}}` y agregar `passwordActual` al body.\n\nRequiere `Authorization: Bearer {{token}}`."
                             },
                             "status": "Conflict",
                             "code": 409,
@@ -8830,6 +8854,52 @@
                             ],
                             "cookie": [],
                             "body": "{\n  \"mensaje\": \"Error de ejemplo\"\n}"
+                        },
+                        {
+                            "name": "403 Forbidden",
+                            "originalRequest": {
+                                "method": "GET",
+                                "header": [
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json"
+                                    }
+                                ],
+                                "url": {
+                                    "raw": "{{baseUrl}}/api/espacios?activo=true&tipo=GIMNASIO&ubicacion=ADELANTE",
+                                    "host": ["{{baseUrl}}"],
+                                    "path": ["api", "espacios"],
+                                    "query": [
+                                        {
+                                            "key": "activo",
+                                            "value": "true",
+                                            "description": "Filtra por estado activo/inactivo."
+                                        },
+                                        {
+                                            "key": "tipo",
+                                            "value": "GIMNASIO",
+                                            "description": "Filtra por tipo de espacio."
+                                        },
+                                        {
+                                            "key": "ubicacion",
+                                            "value": "ADELANTE",
+                                            "description": "Filtra por ubicación del espacio."
+                                        }
+                                    ]
+                                },
+                                "description": "Lista espacios\n\nRequiere `Authorization: Bearer {{token}}`."
+                            },
+                            "status": "Forbidden",
+                            "code": 403,
+                            "_postman_previewlanguage": "json",
+                            "header": [
+                                {
+                                    "key": "Content-Type",
+                                    "value": "application/json"
+                                }
+                            ],
+                            "cookie": [],
+                            "body": "{\n  \"mensaje\": \"Error de ejemplo\"\n}"
                         }
                     ]
                 },
@@ -9144,6 +9214,35 @@
                             },
                             "status": "Unauthorized",
                             "code": 401,
+                            "_postman_previewlanguage": "json",
+                            "header": [
+                                {
+                                    "key": "Content-Type",
+                                    "value": "application/json"
+                                }
+                            ],
+                            "cookie": [],
+                            "body": "{\n  \"mensaje\": \"Error de ejemplo\"\n}"
+                        },
+                        {
+                            "name": "403 Forbidden",
+                            "originalRequest": {
+                                "method": "GET",
+                                "header": [
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json"
+                                    }
+                                ],
+                                "url": {
+                                    "raw": "{{baseUrl}}/api/espacios/{{espacioId}}",
+                                    "host": ["{{baseUrl}}"],
+                                    "path": ["api", "espacios", "{{espacioId}}"]
+                                },
+                                "description": "Obtiene un espacio por ID\n\nRequiere `Authorization: Bearer {{token}}`."
+                            },
+                            "status": "Forbidden",
+                            "code": 403,
                             "_postman_previewlanguage": "json",
                             "header": [
                                 {
@@ -16044,12 +16143,12 @@
                             }
                         ],
                         "url": {
-                            "raw": "{{baseUrl}}/api/autorizacionestudios/{{autorizacionId}}/revocar",
+                            "raw": "{{baseUrl}}/api/autorizacionestudios/{{nuevaAutorizacionId}}/revocar",
                             "host": ["{{baseUrl}}"],
                             "path": [
                                 "api",
                                 "autorizacionestudios",
-                                "{{autorizacionId}}",
+                                "{{nuevaAutorizacionId}}",
                                 "revocar"
                             ]
                         },
@@ -16067,12 +16166,12 @@
                                     }
                                 ],
                                 "url": {
-                                    "raw": "{{baseUrl}}/api/autorizacionestudios/{{autorizacionId}}/revocar",
+                                    "raw": "{{baseUrl}}/api/autorizacionestudios/{{nuevaAutorizacionId}}/revocar",
                                     "host": ["{{baseUrl}}"],
                                     "path": [
                                         "api",
                                         "autorizacionestudios",
-                                        "{{autorizacionId}}",
+                                        "{{nuevaAutorizacionId}}",
                                         "revocar"
                                     ]
                                 },
@@ -16101,12 +16200,12 @@
                                     }
                                 ],
                                 "url": {
-                                    "raw": "{{baseUrl}}/api/autorizacionestudios/{{autorizacionId}}/revocar",
+                                    "raw": "{{baseUrl}}/api/autorizacionestudios/{{nuevaAutorizacionId}}/revocar",
                                     "host": ["{{baseUrl}}"],
                                     "path": [
                                         "api",
                                         "autorizacionestudios",
-                                        "{{autorizacionId}}",
+                                        "{{nuevaAutorizacionId}}",
                                         "revocar"
                                     ]
                                 },
@@ -16135,12 +16234,12 @@
                                     }
                                 ],
                                 "url": {
-                                    "raw": "{{baseUrl}}/api/autorizacionestudios/{{autorizacionId}}/revocar",
+                                    "raw": "{{baseUrl}}/api/autorizacionestudios/{{nuevaAutorizacionId}}/revocar",
                                     "host": ["{{baseUrl}}"],
                                     "path": [
                                         "api",
                                         "autorizacionestudios",
-                                        "{{autorizacionId}}",
+                                        "{{nuevaAutorizacionId}}",
                                         "revocar"
                                     ]
                                 },
@@ -16169,12 +16268,12 @@
                                     }
                                 ],
                                 "url": {
-                                    "raw": "{{baseUrl}}/api/autorizacionestudios/{{autorizacionId}}/revocar",
+                                    "raw": "{{baseUrl}}/api/autorizacionestudios/{{nuevaAutorizacionId}}/revocar",
                                     "host": ["{{baseUrl}}"],
                                     "path": [
                                         "api",
                                         "autorizacionestudios",
-                                        "{{autorizacionId}}",
+                                        "{{nuevaAutorizacionId}}",
                                         "revocar"
                                     ]
                                 },
@@ -16203,12 +16302,12 @@
                                     }
                                 ],
                                 "url": {
-                                    "raw": "{{baseUrl}}/api/autorizacionestudios/{{autorizacionId}}/revocar",
+                                    "raw": "{{baseUrl}}/api/autorizacionestudios/{{nuevaAutorizacionId}}/revocar",
                                     "host": ["{{baseUrl}}"],
                                     "path": [
                                         "api",
                                         "autorizacionestudios",
-                                        "{{autorizacionId}}",
+                                        "{{nuevaAutorizacionId}}",
                                         "revocar"
                                     ]
                                 },
@@ -17595,7 +17694,7 @@
         {
             "key": "nuevoUsuarioId",
             "value": "0",
-            "description": "Lo completa Usuarios > POST /usuarios con la cuenta creada. Lo usan desactivar/reactivar usuario y POST /profesionales."
+            "description": "Lo completa Usuarios > POST /usuarios con la cuenta creada. Lo usan PUT /usuarios/{id}, desactivar/reactivar usuario y POST /profesionales."
         },
         {
             "key": "nuevoProfesionalId",
@@ -17620,7 +17719,7 @@
         {
             "key": "nuevaAutorizacionId",
             "value": "0",
-            "description": "Lo completa Autorizaciones de estudio > POST /autorizacionestudios. Lo usan PUT y DELETE /autorizacionestudios/{id}."
+            "description": "Lo completa Autorizaciones de estudio > POST /autorizacionestudios. Lo usan revocar, PUT y DELETE /autorizacionestudios/{id}."
         },
         {
             "key": "nuevoPacienteId",

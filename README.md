@@ -430,8 +430,9 @@ Para usarla:
    requests.
 
 La colección se puede correr entera con el Runner y repetir: DNI, emails y
-fechas se generan en cada envío, y los `PATCH` y `DELETE` actúan sobre los
-registros que crea la propia colección, no sobre los de los seeders. La
+fechas se generan en cada envío, y los `DELETE` y las bajas actúan sobre los
+registros que crea la propia colección (el paciente y el espacio de los seeders
+que se desactivan se reactivan enseguida). La
 descripción de la colección detalla las respuestas esperables según el rol y
 los usuarios de prueba.
 
