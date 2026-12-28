@@ -418,16 +418,16 @@ En [`docs/postman/`](./docs/postman/) están la colección con las operaciones
 de la API y un entorno para correrla en local:
 
 - `TF-Integrador-Backend.postman_collection.json`
-- `TF-Integrador-Backend.postman_environment.json` (entorno "TF Integrador - Local")
+- `TF-Integrador-Backend.postman_environment.json` (entorno "TF Integrador - Local", opcional:
+  la colección ya incluye las mismas variables)
 
 Para usarla:
 
 1. Levantar la API con la base migrada y los seeders (ver [Ejecución](#ejecución)).
 2. Poner `RECAPTCHA_HABILITADO=false` en el `.env`: Postman no puede resolver
    el reCAPTCHA del login y del registro de pacientes.
-3. Importar los dos archivos en Postman, seleccionar el entorno y ejecutar
-   **Auth > POST /auth/login**. El JWT queda guardado y lo usan el resto de los
-   requests.
+3. Importar la colección en Postman y ejecutar **Auth > POST /auth/login**. El
+   JWT queda guardado y lo usan el resto de los requests.
 
 La colección se puede correr entera con el Runner y repetir: DNI, emails y
 fechas se generan en cada envío, y los `DELETE` y las bajas actúan sobre los
